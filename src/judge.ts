@@ -1,16 +1,16 @@
-// Running a game's rules the way Kampuse does, with its checks: every call timed, the state and the views
+// Running a game's rules the way Kampüse does, with its checks: every call timed, the state and the views
 // plain JSON within the limits, and no Math.random or Date.now (a game must replay the same from its steps).
-// The simulator's worker, the testing kit (testing.ts) and Kampuse itself all judge through this one file,
+// The simulator's worker, the testing kit (testing.ts) and Kampüse itself all judge through this one file,
 // so a game that passes here passes there.
 
-import { LIMITS, jsonBytes, type Result } from './protocol'
+import { LIMITS, jsonBytes, type Line, type Result } from './protocol'
 import { isRefusal, type Ctx, type Rules } from './rules'
 
 /** A rules module, whatever its types. */
 export type AnyRules = Rules<unknown, unknown, unknown>
 
 /** Something the checks noticed. A warning lets the game go on; an error is thrown as a RulesError. */
-export type Note = { level: 'warn' | 'error'; text: string }
+export type Note = { level: 'warn' | 'error'; text: string; /** The function of the rules that took too long. */ slow?: string }
 
 /** A problem with the rules themselves (not a refused move): the step goes no further. */
 export class RulesError extends Error {}
@@ -21,8 +21,14 @@ export type Step =
   | { op: 'move'; side: number; move: unknown; seed: number; now: number }
   | { op: 'timeout' | 'leave'; side: number; seed: number; now: number }
 
-/** What everyone sees after a step: views[side] for each side, and `watcher` for anyone watching. */
-export type Shown = { turn: number[]; over: Result | null; views: unknown[]; watcher: unknown }
+/** A line of text with its vars, as Kampüse gets it (rules.say, a refusal). */
+export type Said = { text: string; vars?: Record<string, string | number> }
+
+/**
+ * What everyone sees after a step: views[side] for each side, and `watcher` for anyone watching; each side's score (null: the rules
+ * have no scores()), and the line under the board for each side, the watcher's last.
+ */
+export type Shown = { turn: number[]; over: Result | null; views: unknown[]; watcher: unknown; scores: (number | string | null)[] | null; says: (Said | null)[] }
 
 /** Which of the optional functions the rules have. */
 export type Has = { moves: boolean; timeout: boolean; leave: boolean }
@@ -63,13 +69,14 @@ export function rulesOf(mod: unknown, notes: Note[]): { rules: AnyRules; has: Ha
   return { rules: r, has }
 }
 
-const realRandom = Math.random
-const realNow = Date.now
 const clock = () => performance.now()
 
 /** Runs one function of the rules: timed, with Math.random and Date.now watched (they still work, from ctx). */
 function call<T>(name: string, ctx: Ctx | null, notes: Note[], fn: () => T): T {
   const used = new Set<'Math.random' | 'Date.now'>()
+  // Put back as they were found: a test may have set its own.
+  const realRandom = Math.random
+  const realNow = Date.now
   Math.random = () => {
     used.add('Math.random')
     return ctx ? ctx.random() : realRandom()
@@ -88,7 +95,7 @@ function call<T>(name: string, ctx: Ctx | null, notes: Note[], fn: () => T): T {
     Math.random = realRandom
     Date.now = realNow
     const ms = clock() - began
-    if (ms > LIMITS.rulesMs) notes.push({ level: 'warn', text: `rules.${name} took ${Math.round(ms)} ms. Keep each call under ${LIMITS.rulesMs} ms.` })
+    if (ms > LIMITS.rulesMs) notes.push({ level: 'warn', text: `rules.${name} took ${Math.round(ms)} ms. Keep each call under ${LIMITS.rulesMs} ms.`, slow: name })
     for (const what of used)
       notes.push({ level: 'warn', text: `rules.${name} used ${what}. Use ${what === 'Math.random' ? 'ctx.random()' : 'ctx.now'} instead, so the game replays the same from its steps.` })
   }
@@ -154,7 +161,53 @@ export function viewOf(r: AnyRules, state: unknown, side: number | null, notes: 
 /** Whose turn it is, how it ended, and every view, after a step. */
 export function show(r: AnyRules, state: unknown, players: number, notes: Note[]): Shown {
   const { turn, over } = status(r, state, players, notes)
-  return { turn, over, views: Array.from({ length: players }, (_, side) => viewOf(r, state, side, notes)), watcher: viewOf(r, state, null, notes) }
+  const sides = Array.from({ length: players }, (_, side) => side)
+  return {
+    turn,
+    over,
+    views: sides.map((side) => viewOf(r, state, side, notes)),
+    watcher: viewOf(r, state, null, notes),
+    scores: scoresOf(r, state, players, notes),
+    says: [...sides, null].map((side) => sayOf(r, state, side, notes)),
+  }
+}
+
+/** A line from the rules, checked: short, and its vars plain. */
+export function readLine(line: unknown): Said | null {
+  if (line === null || line === undefined || line === '') return null
+  const said = typeof line === 'string' ? { text: line } : (line as Said)
+  if (typeof said !== 'object' || typeof said.text !== 'string' || !said.text || said.text.length > LIMITS.lineChars) return null
+  if (said.vars === undefined) return { text: said.text }
+  if (!said.vars || typeof said.vars !== 'object' || Array.isArray(said.vars)) return null
+  const vars: Record<string, string | number> = {}
+  for (const [k, v] of Object.entries(said.vars)) {
+    if (!/^\w{1,20}$/.test(k) || !((typeof v === 'string' && v.length <= 60) || (typeof v === 'number' && Number.isFinite(v)))) return null
+    vars[k] = v
+  }
+  return { text: said.text, vars }
+}
+
+/** Each side's score (rules.scores), checked; null when the rules have none. */
+function scoresOf(r: AnyRules, state: unknown, players: number, notes: Note[]): (number | string | null)[] | null {
+  const fn = r.scores
+  if (!fn) return null
+  const list = call('scores', null, notes, () => fn(structuredClone(state)))
+  if (!readScores(list, players)) throw new RulesError(`rules.scores must return ${players} scores (a number, up to 8 characters, or null); it returned ${JSON.stringify(list)}.`)
+  return [...list]
+}
+
+/** Whether a value is a score for each player: a number, a few characters, or null. */
+export const readScores = (list: unknown, players: number): list is (number | string | null)[] =>
+  Array.isArray(list) && list.length === players && list.every((s) => s === null || (typeof s === 'number' && Number.isFinite(s)) || (typeof s === 'string' && s.length <= 8))
+
+/** The line under the board for a side (rules.say), checked. */
+function sayOf(r: AnyRules, state: unknown, side: number | null, notes: Note[]): Said | null {
+  const fn = r.say
+  if (!fn) return null
+  const line: Line | null = call('say', null, notes, () => fn(structuredClone(state), side))
+  const said = readLine(line)
+  if (line && !said) throw new RulesError(`rules.say must return null, a text of up to ${LIMITS.lineChars} characters, or { text, vars }; it returned ${JSON.stringify(line)}.`)
+  return said
 }
 
 /** The moves a side could make (rules.moves), checked; null when the rules have no moves(). */
@@ -168,8 +221,61 @@ export function legalMoves(r: AnyRules, state: unknown, side: number, notes: Not
   return list
 }
 
+/** How hard a robot plays: any legal move, the one that looks best at once, or the one that still looks best after the answer to it. */
+export type BotLevel = 'low' | 'mid' | 'high'
+/** How many games ahead a robot may look at in one turn: enough for a board game, and never long. */
+const BOT_LOOKS = 600
+
+/** The move a robot makes for a side: from moves(), by good() where the rules have it. Null when there is nothing to play. */
+export function botMove(r: AnyRules, state: unknown, side: number, players: number, level: BotLevel, seed: number, now: number, notes: Note[]): unknown {
+  const list = legalMoves(r, state, side, notes)
+  if (!list?.length) return null
+  const random = seeded(seed)
+  const any = () => list[Math.floor(random() * list.length)]
+  const good = r.good
+  if (!good || level === 'low') return any()
+  const worth = (s: unknown, who: number) => {
+    const over = r.result(structuredClone(s))
+    if (over) return over.winners.includes(who) ? 1e9 : over.winners.length ? -1e9 : 0
+    const n = good(structuredClone(s), who)
+    return Number.isFinite(n) ? n : 0
+  }
+  const after = (s: unknown, who: number, move: unknown): unknown => {
+    const out = play(r, { op: 'move', side: who, move, seed, now }, s, players, [])
+    return 'state' in out ? out.state : null
+  }
+  let looks = 0
+  let best: unknown = null
+  let most = -Infinity
+  // In an order of its own, so that equal moves are not always the first of the list.
+  const order = list.map((move) => ({ move, at: random() })).sort((a, b) => a.at - b.at)
+  for (const { move } of order) {
+    if (looks++ > BOT_LOOKS) break
+    const next = after(state, side, move)
+    if (next === null) continue
+    let value = worth(next, side)
+    if (level === 'high' && Math.abs(value) < 1e9) {
+      const who = r.turn(structuredClone(next))[0]
+      if (who !== undefined && who !== side) {
+        let worst = Infinity
+        for (const reply of legalMoves(r, next, who, []) ?? []) {
+          if (looks++ > BOT_LOOKS) break
+          const then = after(next, who, reply)
+          if (then !== null) worst = Math.min(worst, worth(then, side))
+        }
+        if (worst !== Infinity) value = worst
+      }
+    }
+    if (value > most) {
+      most = value
+      best = move
+    }
+  }
+  return best ?? any()
+}
+
 /** Plays one step on a state: the new state, or the reason a move was turned down. */
-export function play(r: AnyRules, step: Step, state: unknown, players: number, notes: Note[]): { state: unknown } | { refused: string } {
+export function play(r: AnyRules, step: Step, state: unknown, players: number, notes: Note[]): { state: unknown } | { refused: Said } {
   const ctx = ctxFor(players, step.seed, step.now)
   let next: unknown
   switch (step.op) {
@@ -178,7 +284,11 @@ export function play(r: AnyRules, step: Step, state: unknown, players: number, n
       break
     case 'move': {
       const out = call('move', ctx, notes, () => r.move(structuredClone(state), step.side, structuredClone(step.move), ctx))
-      if (isRefusal(out)) return { refused: out.refused }
+      if (isRefusal(out)) {
+        const refused = readLine({ text: out.refused, ...(out.vars ? { vars: out.vars } : {}) })
+        if (!refused) throw new RulesError(`refuse() takes a text of up to ${LIMITS.lineChars} characters and short vars; it was given ${JSON.stringify(out)}.`)
+        return { refused }
+      }
       next = out
       break
     }
@@ -215,21 +325,28 @@ export function replay(r: AnyRules, steps: Step[], players: number): string {
   let state: unknown = null
   for (const step of steps) {
     const out = play(r, step, state, players, [])
-    if ('refused' in out) throw new RulesError(`On replay, a move the game took was turned down: ${out.refused}`)
+    if ('refused' in out) throw new RulesError(`On replay, a move the game took was turned down: ${out.refused.text}`)
     state = out.state
   }
   return JSON.stringify(state)
 }
 
-// ---------- Kampuse's own part of a table, the same everywhere ----------
+// ---------- Kampüse's own part of a table, the same everywhere ----------
 
-/** Why Kampuse turns a move down before the rules see it, or null when it goes to them. */
+/** Why Kampüse turns a move down before the rules see it, or null when it goes to them. */
 export function hostRefusal(t: { turn: number[]; over: Result | null; in: boolean[] }, side: number): string | null {
   if (!t.in[side]) return 'You have left this game.'
   if (t.over) return 'The game is over.'
   if (!t.turn.includes(side)) return 'Not your turn.'
   return null
 }
+
+/**
+ * Since when each side has been waited for (0: not now), after a step: a side's clock starts as its turn does, and again after a step of
+ * its own. In a game where several play at once, nobody's move gives anybody else more time.
+ */
+export const clocks = (wasTurn: number[], since: number[], turn: number[], stepped: number | null, now: number): number[] =>
+  since.map((at, side) => (!turn.includes(side) ? 0 : wasTurn.includes(side) && side !== stepped && at ? at : now))
 
 /** The end of a game whose rules have no leave(): everyone still in wins. */
 export const endWithoutLeave = (seatsIn: boolean[]): Result => ({ winners: seatsIn.flatMap((on, side) => (on ? [side] : [])) })
@@ -288,6 +405,8 @@ export function fuzz(r: AnyRules, opts: FuzzOptions = {}): FuzzReport {
     problem('The rules have no moves(), so they cannot be fuzzed.', 0, 0)
     return { ...report, games: 0 }
   }
+  /** The functions known to be slow by themselves. */
+  const slow = new Set<string>()
   for (let g = 0; g < games; g++) {
     const seed = Math.floor(pick() * 2 ** 32)
     const steps: Step[] = []
@@ -305,19 +424,37 @@ export function fuzz(r: AnyRules, opts: FuzzOptions = {}): FuzzReport {
     const noted = (n: number) => {
       for (const note of notes.splice(0)) problem(note.text, g, n)
     }
-    /** Every side's view and the watcher's, as Kampuse asks for them after each step. */
+    /** Asks the rules, and again when they were slow: a busy computer is slow once, slow rules are slow every time. */
+    const timed = <T>(ask: (into: Note[]) => T): T => {
+      const heard: Note[] = []
+      const out = ask(heard)
+      let late = heard.flatMap((note) => (note.slow && !slow.has(note.slow) ? [note.slow] : []))
+      for (let again = 0; again < 4 && late.length; again++) {
+        const more: Note[] = []
+        ask(more)
+        late = late.filter((name) => more.some((note) => note.slow === name))
+      }
+      for (const name of late) slow.add(name)
+      notes.push(...heard.filter((note) => !note.slow || slow.has(note.slow)))
+      return out
+    }
+    /** Every side's view and the watcher's, as Kampüse asks for them after each step. */
     const look = (n: number) => {
-      for (let side = 0; side < players; side++) viewOf(r, state, side, notes)
-      viewOf(r, state, null, notes)
+      const at = state
+      timed((into) => {
+        for (let side = 0; side < players; side++) viewOf(r, at, side, into)
+        viewOf(r, at, null, into)
+      })
       noted(n)
     }
     try {
       const first: Step = { op: 'start', seed: stepSeed(seed, 0), now: 0 }
-      state = (play(r, first, null, players, notes) as { state: unknown }).state
+      state = (timed((into) => play(r, first, null, players, into)) as { state: unknown }).state
       steps.push(first)
       look(0)
       for (let n = 1; n <= maxSteps; n++) {
-        const s = status(r, state, players, notes)
+        const at = state
+        const s = timed((into) => status(r, at, players, into))
         over = s.over
         if (over) break
         if (!s.turn.length) {
@@ -341,7 +478,7 @@ export function fuzz(r: AnyRules, opts: FuzzOptions = {}): FuzzReport {
         } else if (roll < leaves + timeouts) {
           step = { op: 'timeout', side, seed: stepSeed(seed, n), now: n * 1000 }
         } else {
-          const list = legalMoves(r, state, side, notes)!
+          const list = timed((into) => legalMoves(r, at, side, into))!
           if (!list.length) {
             stop(`It is side ${side}'s turn, but rules.moves lists nothing for them.`, n)
             break
@@ -349,9 +486,9 @@ export function fuzz(r: AnyRules, opts: FuzzOptions = {}): FuzzReport {
           const move = list[Math.floor(pick() * list.length)]
           step = { op: 'move', side, move, seed: stepSeed(seed, n), now: n * 1000 }
         }
-        const out = play(r, step, state, players, notes)
+        const out = timed((into) => play(r, step, at, players, into))
         if ('refused' in out) {
-          stop(`rules.moves listed a move that rules.move turned down: ${out.refused}`, n, (step as { move: unknown }).move)
+          stop(`rules.moves listed a move that rules.move turned down: ${out.refused.text}`, n, (step as { move: unknown }).move)
           break
         }
         state = out.state

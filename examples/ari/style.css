@@ -1,0 +1,6 @@
+.field { position: absolute; inset: 0; overflow: hidden; touch-action: manipulation; }
+.time { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); }
+.bee { position: absolute; width: 60px; height: 60px; margin: -30px; border: 0; background: none; font-size: 40px; animation: buzz 0.4s ease-in-out infinite alternate; }
+.bee.gold { font-size: 48px; filter: drop-shadow(0 0 6px gold); }
+.go { position: relative; min-width: 160px; }
+@keyframes buzz { from { transform: translateY(-3px) rotate(-6deg); } to { transform: translateY(3px) rotate(6deg); } }

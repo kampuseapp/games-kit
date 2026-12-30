@@ -1,12 +1,12 @@
-// A game at a table, kept as Kampuse keeps one: the seats, whose turn it is, the turn's clock, who left,
+// A game at a table, kept as Kampüse keeps one: the seats, whose turn it is, the turn's clock, who left,
 // and the state the rules return, with every step recorded so the game can be replayed at the end. Seats
 // can be played by bots, which pick at random from the rules' moves().
 
-import { endWithoutLeave, hostRefusal, stepSeed, type Shown, type Step } from '../src/judge'
-import { LIMITS, jsonBytes, type HostMsg, type Player, type Result } from '../src/protocol'
+import type { Answer } from '../host/verify'
+import { clocks, endWithoutLeave, hostRefusal, stepSeed, type BotLevel, type Said, type Shown, type Step } from '../src/judge'
+import { LIMITS, fill, jsonBytes, type HostMsg, type Player, type Result } from '../src/protocol'
 import type { GameMeta } from './games'
 import { RulesRunner } from './rules-client'
-import type { RunnerRes } from './runner'
 
 /** A side, or the one watching. */
 export type Who = number | 'w'
@@ -16,6 +16,8 @@ export type Level = 'info' | 'warn' | 'error'
 export type TableOut = {
   /** Sends a message to a player's screen (or the watcher's). */
   send(who: Who, msg: HostMsg): void
+  /** A move was turned down: shown by the frame round the game. */
+  refused(who: Who, why: Said): void
   log(level: Level, who: string, text: string, data?: unknown): void
   /** Something on the table changed: draw it again. */
   changed(): void
@@ -30,8 +32,9 @@ export class Table {
   seq = 0
   turn: number[] = []
   over: Result | null = null
-  /** When the turn's clock runs out (ms), or null. */
+  /** When the next clock runs out (ms), or null: each side has its own, from when it came to be waited for, as in Kampüse. */
   ends: number | null = null
+  private since: number[]
   /** Every step the rules took, to replay. */
   steps: Step[] = []
   /** Whether the game, replayed from its steps in fresh rules, came out the same. */
@@ -39,7 +42,7 @@ export class Table {
   /** The rules failed and the game cannot go on. */
   broken: string | null = null
   /** The sides a bot plays. */
-  readonly bots = new Set<number>()
+  readonly bots = new Map<number, BotLevel>()
   private idle: number[]
   private recent: number[][]
   private seed = (Math.random() * 2 ** 32) >>> 0
@@ -50,11 +53,12 @@ export class Table {
   constructor(
     readonly meta: GameMeta,
     readonly seats: Player[],
-    private runner: RulesRunner,
+    readonly runner: RulesRunner,
     private clock: boolean,
     private out: TableOut,
   ) {
     this.idle = seats.map(() => 0)
+    this.since = seats.map(() => 0)
     this.recent = seats.map(() => [])
   }
 
@@ -106,7 +110,7 @@ export class Table {
       this.recent[who] = this.recent[who].filter((at) => now - at < 1000)
       if (this.recent[who].length >= LIMITS.movesPerSecond) {
         this.out.log('warn', this.name(who), `More than ${LIMITS.movesPerSecond} moves in a second: refused.`)
-        return this.refuse(who, 'Too fast.')
+        return this.refuse(who, 'Not so fast.')
       }
       this.recent[who].push(now)
       if (by === 'bot') this.out.log('info', `🤖 ${this.name(who)}`, 'move', move)
@@ -122,15 +126,16 @@ export class Table {
   /** Turns the clock on or off. */
   setClock(on: boolean) {
     this.clock = on
+    for (const side of this.turn) this.since[side] = Date.now()
     this.restartClock()
     this.broadcast()
   }
 
   /** A bot takes a seat, or gives it back. */
-  setBot(side: number, on: boolean) {
-    if (on) this.bots.add(side)
+  setBot(side: number, level: BotLevel | null) {
+    if (level) this.bots.set(side, level)
     else this.bots.delete(side)
-    this.out.log('info', this.name(side), on ? 'is played by a bot (a random move from rules.moves).' : 'is played by hand again.')
+    this.out.log('info', this.name(side), level ? `is played by a robot (${level}).` : 'is played by hand again.')
     this.nextBot()
     this.out.changed()
   }
@@ -138,11 +143,16 @@ export class Table {
   /** Called a few times a second: the clock running out for whoever's turn it is. */
   tick() {
     if (this.ends === null || Date.now() < this.ends || this.over || this.broken) return
-    const due = [...this.turn]
+    const due = this.turn.filter((side) => this.since[side] + this.meta.turnSeconds * 1000 <= Date.now())
     this.ends = null
     void this.run(async () => {
       for (const side of due) {
-        if (this.over || !this.seats[side]?.in) continue
+        if (this.over || !this.turn.includes(side)) continue
+        // Waited for though they left: their turn runs out all the same.
+        if (!this.seats[side]?.in) {
+          await this.step({ op: 'timeout', side, seed: this.seedFor(), now: Date.now() }, null)
+          continue
+        }
         this.idle[side]++
         if (this.idle[side] >= LIMITS.idleTurns) {
           await this.gone(side, `let the clock run out ${LIMITS.idleTurns} turns in a row, which counts as leaving.`)
@@ -164,8 +174,10 @@ export class Table {
     return { t: 'view', view, turn: this.turn, ends: this.ends, now: Date.now(), seq: this.seq, over: this.over }
   }
 
-  private refuse(who: Who, reason: string) {
-    this.out.send(who, { t: 'refused', reason })
+  private refuse(who: Who, why: string | Said) {
+    const said = typeof why === 'string' ? { text: why } : why
+    this.out.send(who, { t: 'refused', reason: fill(said.text, said.vars, this.seats.map((s) => s.name)) })
+    this.out.refused(who, said)
   }
 
   private async gone(side: number, why: string) {
@@ -189,33 +201,33 @@ export class Table {
 
   /** Asks the rules to take a step; true when they took it. */
   private async step(step: Step, from: number | null): Promise<boolean> {
-    let res: RunnerRes
+    let res: Answer
     try {
-      res = await this.runner.ask({ op: 'step', step, state: this.state, players: this.seats.length })
+      res = await this.runner.ask({ op: 'step', step, state: this.state, players: this.seats.length }, this.seats.length)
     } catch (e) {
-      // Stuck (stopped by the time limit) or crashed: the step is dropped and the state stays as it was.
-      res = { id: 0, ok: false, notes: [], error: e instanceof Error ? e.message : String(e) }
-    }
-    for (const note of res.notes) this.out.log(note.level, 'rules', note.text)
-    if (!res.ok) {
-      this.out.log('error', 'rules', res.error)
+      // Stuck (stopped by the time limit), broken, or answering nonsense: the step is dropped and the state stays as it was.
+      const why = e instanceof Error ? e.message : String(e)
+      this.out.log('error', 'rules', why)
       if (from !== null) this.refuse(from, 'The game hit a problem.')
       if (step.op !== 'move') {
-        this.broken = res.error
+        this.broken = why
         this.out.changed()
       }
       return false
     }
-    if (res.refused !== undefined) {
+    if ('refused' in res) {
       const bot = from !== null && this.bots.has(from)
-      this.out.log(bot ? 'error' : 'info', this.name(from ?? 0), bot ? `rules.moves listed a move that rules.move turned down: ${res.refused}` : `move turned down: ${res.refused}`, step.op === 'move' ? step.move : undefined)
+      const why = fill(res.refused.text, res.refused.vars)
+      this.out.log(bot ? 'error' : 'info', this.name(from ?? 0), bot ? `rules.moves listed a move that rules.move turned down: ${why}` : `move turned down: ${why}`, step.op === 'move' ? step.move : undefined)
       if (from !== null) this.refuse(from, res.refused)
       return false
     }
+    if (!('shown' in res)) return false
     this.state = res.state
-    this.shown = res.shown!
+    this.shown = res.shown
     this.steps.push(step)
     this.seq++
+    this.since = clocks(this.turn, this.since, this.shown.turn, step.op === 'start' ? null : step.side, Date.now())
     this.turn = this.shown.turn
     this.over = this.shown.over
     for (const side of this.turn)
@@ -227,7 +239,7 @@ export class Table {
   }
 
   private restartClock() {
-    this.ends = this.clock && this.turn.length && !this.over ? Date.now() + this.meta.turnSeconds * 1000 : null
+    this.ends = this.clock && this.turn.length && !this.over ? Math.min(...this.turn.map((side) => this.since[side])) + this.meta.turnSeconds * 1000 : null
   }
 
   private everyone(): Who[] {
@@ -243,7 +255,7 @@ export class Table {
     this.out.changed()
   }
 
-  /** When it is a bot's turn: it thinks a moment, then plays a random move from rules.moves. */
+  /** When it is a robot's turn: it thinks a moment, then plays (src/judge.ts botMove). */
   private nextBot() {
     clearTimeout(this.botTimer)
     const side = this.turn.find((s) => this.bots.has(s) && this.seats[s]?.in)
@@ -252,13 +264,10 @@ export class Table {
     this.botTimer = window.setTimeout(async () => {
       if (this.closed || this.seq !== seq) return
       try {
-        const res = await this.runner.ask({ op: 'moves', state: this.state, side })
-        for (const note of res.notes) this.out.log(note.level, 'rules', note.text)
-        if (!res.ok) return this.out.log('error', 'rules', res.error)
-        if (this.closed || this.seq !== seq) return
-        const list = res.moves ?? []
-        if (!list.length) return this.out.log('error', 'rules', `It is ${this.name(side)}'s turn, but rules.moves lists nothing for them.`)
-        void this.move(side, list[Math.floor(Math.random() * list.length)], 'bot')
+        const res = await this.runner.ask({ op: 'bot', state: this.state, side, players: this.seats.length, level: this.bots.get(side) ?? 'mid', seed: this.seedFor(), now: Date.now() }, this.seats.length)
+        if (this.closed || this.seq !== seq || !('move' in res)) return
+        if (res.move === null) return this.out.log('error', 'rules', `It is ${this.name(side)}'s turn, but rules.moves lists nothing for them.`)
+        void this.move(side, res.move, 'bot')
       } catch (e) {
         this.out.log('error', 'rules', e instanceof Error ? e.message : String(e))
       }
@@ -271,8 +280,8 @@ export class Table {
     this.out.changed()
     const fresh = new RulesRunner(this.runner.url)
     try {
-      const res = await fresh.ask({ op: 'replay', steps: this.steps, players: this.seats.length }, 10_000)
-      if (res.ok && res.final === JSON.stringify(this.state)) {
+      const res = await fresh.run({ op: 'replay', steps: this.steps, players: this.seats.length }, 10_000)
+      if (res.final === JSON.stringify(this.state)) {
         this.replay = 'same'
         this.out.log('info', 'kit', `Replay check: the game played again from its ${this.steps.length} steps ends the same. ✓`)
       } else {
@@ -280,9 +289,7 @@ export class Table {
         this.out.log(
           'error',
           'kit',
-          res.ok
-            ? 'Replay check: played again from its steps, the game ends differently. The rules depend on something besides the state and ctx (Math.random, Date.now, or a variable kept outside the state).'
-            : `Replay check failed: ${res.error}`,
+          'Replay check: played again from its steps, the game ends differently. The rules depend on something besides the state and ctx (Math.random, Date.now, or a variable kept outside the state).',
         )
       }
     } catch (e) {

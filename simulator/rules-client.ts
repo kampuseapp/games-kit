@@ -1,13 +1,12 @@
-// The simulator's line to the rules worker (runner.ts): one question at a time, each with a time
-// limit. Rules that never answer (a loop that does not end) get the worker stopped and started again.
-
-import type { Has } from '../src/judge'
+// The simulator's line to the rules worker (runner.ts): one question at a time, each with a time limit. Rules that never answer (a loop
+// that does not end) get the worker stopped and started again. Answers are read as Kampüse reads them (host/verify.ts).
+import { readAnswer, type Answer } from '../host/verify'
+import type { RunnerAsk } from '../host/answer'
+import type { Has, Note } from '../src/judge'
 import type { RunnerReq, RunnerRes } from './runner'
 
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never
-/** A question for the worker, before it is numbered. */
-type Ask = WithoutId<RunnerReq>
-
+type Ok = Extract<RunnerRes, { ok: true }>
 /** How long a call may take before the worker is stopped (ms). */
 const STUCK_MS = 2_000
 
@@ -15,11 +14,11 @@ export class RulesRunner {
   private worker!: Worker
   private next = 1
   private waiting = new Map<number, { resolve: (res: RunnerRes) => void; reject: (e: Error) => void; timer: number }>()
+  private loading: Promise<Has> | null = null
   /** The optional functions the rules have, once loaded. */
   has: Has | null = null
-  private loading: Promise<RunnerRes> | null = null
 
-  constructor(readonly url: string) {
+  constructor(readonly url: string, private note: (n: Note) => void = () => undefined) {
     this.spawn()
   }
 
@@ -48,23 +47,29 @@ export class RulesRunner {
     this.waiting.clear()
   }
 
+  private read(text: string, op: 'has' | 'step' | 'bot', players: number): Answer {
+    for (const n of (JSON.parse(text) as { notes?: Note[] }).notes ?? []) this.note(n)
+    return readAnswer(text, op, players)
+  }
+
   /** Loads the rules module (again after a restart). */
-  load(): Promise<RunnerRes> {
-    this.loading ??= this.send({ op: 'load', url: `${this.url}?t=${Date.now()}` }, 10_000).then((res) => {
-      if (res.ok && res.has) this.has = res.has
-      return res
-    })
+  load(): Promise<Has> {
+    this.loading ??= this.send({ op: 'load', url: `${this.url}?t=${Date.now()}` }, 10_000).then((res) => (this.has = (this.read(res.text!, 'has', 0) as { has: Has }).has))
     return this.loading
   }
 
-  /** Asks the rules something, once they are loaded. Rejects only when the worker is stuck or broken. */
-  async ask(req: Ask, ms = STUCK_MS): Promise<RunnerRes> {
-    const loaded = await this.load()
-    if (!loaded.ok) return loaded
+  /** Asks the rules something, once they are loaded. Rejects when they fail, answer nonsense, or do not answer. */
+  async ask(ask: RunnerAsk, players: number): Promise<Answer> {
+    await this.load()
+    return this.read((await this.send({ op: 'ask', ask }, STUCK_MS)).text!, ask.op, players)
+  }
+
+  async run(req: WithoutId<Extract<RunnerReq, { op: 'replay' | 'fuzz' }>>, ms: number): Promise<Ok> {
+    await this.load()
     return this.send(req, ms)
   }
 
-  private send(req: Ask, ms: number): Promise<RunnerRes> {
+  private send(req: WithoutId<RunnerReq>, ms: number): Promise<Ok> {
     const id = this.next++
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
@@ -74,7 +79,7 @@ export class RulesRunner {
         this.spawn()
         reject(new Error(`The rules did not answer within ${ms / 1000} s (a loop that never ends?). They were stopped and loaded again.`))
       }, ms)
-      this.waiting.set(id, { resolve, reject, timer })
+      this.waiting.set(id, { resolve: (res) => (res.ok ? resolve(res) : reject(new Error(res.error))), reject, timer })
       this.worker.postMessage({ ...req, id } as RunnerReq)
     })
   }

@@ -1,149 +1,159 @@
 # Kampüse Games Kit
 
-Make games for [Kampüse](https://kampuse.com): the functions a game calls, and a simulator that plays it the way Kampüse will.
-You never need Kampüse's own code.
+Make games for [Kampüse](https://kampuse.com). You write the board and its rules. Kampüse brings the rest: the players and their
+faces, whose turn it is, the clock, messages, how to play, who won, robots, invites, day and night, and the students.
 
-## Start
+To make a game, start in **[kampuseapp/games](https://github.com/kampuseapp/games)**: it has this kit in it. This page is how a game is
+written.
 
-Needs [Node.js](https://nodejs.org) 20.19+ (22.12+ on the 22 line).
+## A game is a folder
 
-```sh
-git clone https://github.com/kampuseapp/games-kit && cd games-kit && npm install
-npm run new -- my-game                # table game, from examples/xox
-npm run new -- my-game --solo         # solo game, from examples/ari
-npm run dev                           # simulator at http://127.0.0.1:5390
-npm test                              # every rules.test.ts
-npm run check-game -- games/my-game   # the checks a game must pass
-```
+| File | |
+|---|---|
+| `game.json` | its name, players, clock, how to play, and your username |
+| `screen.ts` | the board, as one player sees it |
+| `rules.ts` | what the game allows (games at a table) |
+| `tr.json` | the Turkish for every text |
+| `style.css`, pictures, sounds | if you need them: import them from `screen.ts` |
+| `rules.test.ts` | your tests, if you like |
 
-## Two kinds of game
-
-| | Table | Solo |
-|---|---|---|
-| Players | 2 to 4, with a turn clock | 1 |
-| Files | `game.json`, `index.html`, `rules.ts` | `game.json`, `index.html` |
-| Decides what happens | Your rules, run by Kampüse | Your screen |
-| Ends with | `rules.result()` | `score(n, true)` |
-
-The screen draws and sends moves; the rules judge them. Changing your own screen can't cheat.
+`examples/xox` is a whole game at a table, `examples/ari` one played alone. Both are short: read them first.
 
 ## game.json
 
 ```json
 {
   "id": "my-game",
-  "name": "My Game",
+  "kit": 2,
+  "name": { "tr": "Oyunum", "en": "My Game" },
   "emoji": "🎲",
   "kind": "table",
   "players": { "min": 2, "max": 4 },
   "turnSeconds": 30,
-  "about": "One line on what it is."
+  "about": { "tr": "Tek satırda ne olduğu.", "en": "What it is, in a line." },
+  "how": [{ "tr": "Sıran gelince bir kareye dokun.", "en": "On your turn, tap a square." }],
+  "by": "your-kampuse-username",
+  "table": "green"
 }
 ```
 
-`id`: 2 to 24 lowercase letters, digits or dashes, fixed once in Kampüse. `kind`: `table` or `solo`. `turnSeconds`: 5 to 300.
+`id` is the folder's name and never changes. `kind` is `table`, or `solo` for a game played alone for a score. `how` is one to six short
+steps. `table` is the colour behind the board: navy, green, plum, teal, brick or paper.
 
 ## The screen
-
-`index.html` is a web page in a phone-sized frame: portrait, about 360×640 and up, any framework or none.
 
 ```ts
 import { connect } from '@kampuse/games-kit'
 
-const kampuse = await connect<MyView>('my-game')   // the id from game.json
+const kampuse = await connect<View>()
 
-kampuse.me          // { side, username, name, avatar, in }; side -1 is a watcher
-kampuse.players     // everyone at the table, by side
-kampuse.lang        // 'tr' or 'en': write your text in both
-kampuse.watching    // true for a watcher
+kampuse.on('view', ({ view, over }) => draw(view))   // after every change, and at once
+kampuse.on('refused', () => shake())                 // Kampüse has said why
+button.onclick = () => kampuse.move({ cell: 4 })     // for the rules to judge
 
-kampuse.on('view', (turn) => draw(turn))           // every change, and at once
-kampuse.on('refused', (reason) => toast(reason))
-kampuse.on('players', (players) => …)              // someone left
-kampuse.on('pause', () => …)                       // put away: stop sounds
-kampuse.on('resume', () => …)
-
-kampuse.move({ cell: 4 })   // table: a move for the rules to judge
-kampuse.leave()             // leaving a table counts as losing
-kampuse.score(120)          // solo: the score so far
-kampuse.score(120, true)    // solo: the round is over
+kampuse.myTurn                    // whether it is your move
+kampuse.me, kampuse.players       // { side, name, in }; side -1 is someone watching
+kampuse.t('Pick a card')          // text in the player's language, from tr.json
+kampuse.sound('place')            // tap, place, take, flip, dice, pop, good, bad
+kampuse.buzz()
+kampuse.score(120, true)          // solo games: the score, and whether the round is over
+kampuse.on('pause', …), kampuse.on('resume', …), kampuse.on('time', …)
 ```
 
-A view is `{ view, turn, ends, seq, over }`: what your rules show, the sides to move, when the clock ends on this device (ms) or
-`null`, a counter, and `{ winners: [sides] }` (`[]` is a draw) or `null`.
+Draw the board into `<main id="app">`, and only the board. A screen decides nothing: it draws the view, and sends moves. Its
+frame is a phone's, about 360 by 480 for you; some are wider, none much narrower.
 
-Decide nothing on the screen. Don't rely on browser storage or cookies.
+### Looking like Kampüse
 
-## The rules (table games)
+The theme is in every page already, and follows the time of day. Use it, and there is little left to style.
+
+| | |
+|---|---|
+| `.k-board` with `--cols`, `--rows` | a board that fits every phone |
+| `.k-cell`, with `.can` `.last` `.won` | its squares: playable, last played, winning |
+| `.k-disc`, `.k-tile` (`.picked`, `.back`) | pieces, tiles and cards |
+| `data-side="0"` to `"3"` | a player's colour |
+| `.k-btn` (`-honey`, `-small`), `.k-chip`, `.k-card`, `.k-title`, `.k-num` | buttons, labels, panels, words, numbers |
+| `.k-drop` `.k-pop` `.k-shake` `.k-glow` | motion |
+| `--text` `--ink` `--card` `--surface` `--honey` `--mint` `--alert` … | the colours: [theme/colors.css](theme/colors.css) |
+
+Ink outlines, flat shadows with no blur, honey for what can be pressed. Put a mark in the pieces too, not only a colour.
+
+## The rules
 
 ```ts
 import { defineRules, refuse } from '@kampuse/games-kit/rules'
 
 export default defineRules<State, Move, View>({
-  setup: (ctx) => …,                  // the game as it starts
-  turn: (state) => [state.next],      // whose move it is; [] once it's over
-  move(state, side, move, ctx) {
-    if (!valid(move)) return refuse('Pick a square.')
-    return state                      // the state after it
+  setup: (ctx) => …,                  // the game as it starts; ctx.players, ctx.random(), ctx.now
+  turn: (state) => [state.next],      // whose move it is: usually one side, or several at once
+  move(state, side, move, ctx) {      // change the state and return it, or turn the move down
+    if (!fits(move)) return refuse('{word} is not in the list.', { word })
+    return state
   },
-  view: (state, side) => …,           // what a side sees (null: a watcher)
-  result: (state) => …,               // { winners: [sides] }, or null while it goes on
-  moves: (state, side) => […],        // every legal move: bots, fuzzing and a fair timeout (check-game needs it)
-  timeout: (state, side, ctx) => …,   // optional: the clock ran out
-  leave: (state, side, ctx) => …,     // optional: the game without someone who left
+  view: (state, side) => …,           // what a side may see (null: someone watching)
+  result: (state) => …,               // { winners: [sides] } once it is over, else null
+  moves: (state, side) => […],        // every move they could make
+
+  scores: (state) => […],             // a number for each side, shown by their names
+  say: (state, side) => …,            // a line under the board, when there is something to say
+  good: (state, side) => …,           // how good it looks for them: with it, robots play well
+  timeout: (state, side, ctx) => …,   // the clock ran out; without it, a move is made for them
+  leave: (state, side, ctx) => …,     // someone left; without it, the game ends for everyone
 })
 ```
 
-- **Plain JSON state.** No classes, `Date`, `Map`, `undefined` or functions.
-- **`ctx.random()` and `ctx.now` only,** never `Math.random()` or `Date.now()`. Games are replayed to check results.
-- **Nothing outside the state.** You may change the state you're given and return it.
-- **Check every move.** Refuse with a short English reason.
-- **Show only what a player may see.**
-- **`moves()` is required for a table game.** `check-game` fails without it: it fuzzes your rules, gives the bots their moves
-  and plays for someone whose clock runs out.
-- **Well under 50 ms a call.** No network, storage or timers. Keep `moves()` in a stable order.
+The last five are yours to leave out.
 
-Kampüse handles seats, invites, the clock, watchers and chat. Only a side whose turn it is reaches `move()`.
+- The state is plain JSON, and all there is: nothing is kept outside it.
+- Chance is `ctx.random()` and time is `ctx.now`, so that a game can be played again the same.
+- A move comes from a phone: check everything in it.
+- Show nobody what they may not see. Anything in a view can be read by the one it is sent to.
+- Level at the top? List everyone who is: they share the win. An empty list is a draw.
+- `{p0}` to `{p3}` in a text become the players' names.
 
-- **Clock runs out:** `timeout()`, else a random `moves()`, else it counts as leaving. So do three timeouts in a row.
-- **Someone leaves:** `leave()`, else the game ends and everyone still in wins.
+## Trying it
 
-## Testing
+`npm run dev` opens the **workbench**: every player's phone side by side, with a log, the state, and what each player is sent. 🤖 lets a
+robot take a seat, 🎲 plays two hundred games to find what breaks. **Play** shows it as a student will see it.
+
+`npm run check -- my-game` is what every game must pass: its files, its Turkish, its code (read by a list of what a game may use), three
+hundred games for each number of players, and your tests.
 
 ```ts
 import { fuzz, startGame } from '@kampuse/games-kit/testing'
 
-const game = startGame(rules, { players: 2, seed: 7 })     // acts like a Kampüse table
-game.move(game.turn[0], { cell: 0 })                       // { ok: true } or { refused: 'reason' }
-assert.ok(game.replays())
-assert.deepEqual(fuzz(rules, { games: 500, players: 2 }).problems, [])   // needs moves()
+const game = startGame(rules, { players: 2, seed: 7 })
+game.move(game.turn[0], { cell: 0 })        // { ok: true } or { refused: '…' }
+assert.deepEqual(fuzz(rules, { games: 500, players: 2 }).problems, [])
 ```
 
-Full example: `examples/xox/rules.test.ts`.
+Limits: a move 1,500 bytes, a view 16 KB, the state 64 KB; 50 ms for the rules to answer; ten moves a second.
 
-## Limits
+## How a game is kept in its box
 
-Move 4 KB, view 16 KB, state 64 KB of JSON. 50 ms a rules call. 10 moves a second per player.
+`npm run build` makes each game one page with everything in it, whose policy names its one script and allows no connection. It is shown in
+a sandboxed frame with an origin of its own, and speaks over one private line, in the few shapes of
+[src/protocol.ts](src/protocol.ts). Its rules run apart, where there is nothing to reach. The simulator does the same, so what works here
+works in Kampüse, and the same game always comes out the same to the byte: a version is its hash.
 
-## The simulator
+So there is no `fetch`, no storage, no `Date.now()` in the rules, and no package but this one. If a game needs something it cannot have,
+open an issue and tell us what for.
 
-Lists every folder in `games/` and `examples/` with a `game.json`, and keeps your place when you save. Under each screen: 🤖 Bot,
-⏸ Pause, ↻ Reload, 🚪 Leave. 🎲 Fuzz plays 200 games, and **Game state** shows every player's view side by side. The log flags
-broken rules, and a ✗ at the end of a game means it didn't replay the same.
+## From kit 1 to kit 2
 
-## Bring your game
+A game written for the first kit still runs, and draws its own players and clock. To bring one over:
 
-Pass `check-game`, then open a pull request to **[kampuseapp/games](https://github.com/kampuseapp/games)**. Merged is approved.
+1. In `game.json`: `"kit": 2`, `name` and `about` in both languages, `how`, `by`.
+2. Take the header, clock, messages, leave button, guide and end card out of the screen. Kampüse draws them.
+3. `connect('my-game')` becomes `connect()`. `avatar`, `username` and `leave()` are gone.
+4. Texts go through `kampuse.t()`, with their Turkish in `tr.json`; scores into `scores()`, notices into `say()`.
+5. Colours and buttons become the theme's.
 
-## Without the kit's code
-
-The messages are in `src/protocol.ts`, each with `kampuse: 1`.
+`npm run check-game -- games/my-game`, the first kit's check, still works, and takes a game that has not been brought over.
 
 ## Contributing
 
-Issues and pull requests welcome; games go to [kampuseapp/games](https://github.com/kampuseapp/games). Report security problems
-privately: Security tab → Report a vulnerability.
-
-## License
-
-MIT, see [LICENSE](LICENSE). It covers this kit, not the games you make with it.
+`npm ci --ignore-scripts`, `npm test`, `npm run types`. Issues and pull requests are welcome; games go to
+[kampuseapp/games](https://github.com/kampuseapp/games). Security problems: privately, on the Security tab. MIT, see [LICENSE](LICENSE);
+it covers this kit, not the games made with it.

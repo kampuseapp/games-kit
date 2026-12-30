@@ -1,0 +1,83 @@
+/*
+  Kampüse's look, for a game's board. It is in every game's page already: use the variables and the classes below, and the game looks
+  at home in Kampüse at every hour, by day and by night.
+
+  Kampüse looks like the stickers on a student's laptop: ink outlines, a flat drop of shadow with no blur, honey for anything you can
+  press. Words are var(--text), never var(--ink) (at night the ink is nearly black).
+
+  The colours follow the campus clock: <html data-time="day | dawn | dusk | night">, set by the kit.
+*/
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+/* See-through: Kampüse draws the table's felt behind the board. */
+body {
+  background: transparent;
+  color: var(--text);
+  font: 15px/1.35 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--comb); outline-offset: 2px; }
+
+/* The board, in the middle of what is left of the phone. */
+#app { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; padding: 12px; overflow: auto; }
+
+/* ---------- words ---------- */
+.k-title { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; }
+.k-num { font-variant-numeric: tabular-nums; }
+/* A word straight on the felt: a little sticker, light at every hour (the felt is always dark). */
+.k-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink-fixed); box-shadow: 0 2px 0 var(--ink); font-size: 12px; font-weight: 700; }
+.k-chip-honey { background: var(--honey); }
+
+/* ---------- buttons ---------- */
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 3px 0 var(--ink); font-weight: 700; transition: transform 80ms, box-shadow 80ms; }
+.k-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+.k-btn:disabled { opacity: 0.45; }
+.k-btn-honey { background: var(--honey); color: var(--ink-fixed); }
+.k-btn-small { min-height: 34px; padding: 0 12px; border-radius: 11px; font-size: 13px; }
+
+/* ---------- surfaces ---------- */
+.k-card { border: 2px solid var(--ink); border-radius: 16px; background: var(--surface); box-shadow: 0 3px 0 var(--ink); }
+.k-well { border-radius: 14px; background: var(--surface-2); }
+
+/*
+  ---------- the board ----------
+  <div class="k-board" style="--cols: 3; --rows: 3"> with a .k-cell for each square: as big as the phone has room for, never cut off.
+  Set --board on .k-board for its colour, and --gap for the space between its squares.
+*/
+.k-board { --cols: 8; --rows: 8; --gap: 4px; --room: 0px; display: grid; flex: none; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); gap: var(--gap); width: min(100%, 480px, calc((100vh - 24px - var(--room)) * var(--cols) / var(--rows))); aspect-ratio: var(--cols) / var(--rows); padding: var(--gap); border: 2px solid var(--ink); border-radius: 14px; background: var(--board, var(--surface-2)); box-shadow: 0 3px 0 var(--ink); }
+.k-cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: var(--card); color: var(--text); font-family: var(--font-display); font-weight: 800; }
+/* A square you can play now: a honey dot. The last move: a honey square. A square that won: honey, with a ring. */
+.k-cell.can::after { content: ''; position: absolute; width: 26%; max-width: 16px; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 50%; background: var(--honey); }
+.k-cell.last { background: color-mix(in srgb, var(--honey) 45%, var(--card)); }
+.k-cell.won { background: var(--honey); color: var(--ink-fixed); box-shadow: inset 0 0 0 2px var(--ink); }
+.k-cell.can:active { filter: brightness(0.94); }
+
+/* ---------- pieces ---------- */
+/* A round piece: data-side="0…3" for the player's colour, or --piece for another; a letter or number in it reads for the colour-blind. */
+.k-disc { display: grid; place-items: center; width: 78%; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 50%; background: var(--piece, var(--cream)); color: var(--ink-fixed); box-shadow: 0 2px 0 var(--ink), inset 0 0 0 3px rgb(255 255 255 / 0.28); font-family: var(--font-display); font-weight: 800; }
+/* A tile or a playing card, cream at every hour. */
+.k-tile { display: grid; place-items: center; border: 1.5px solid var(--ink); border-radius: 0.2em; background: var(--cream); color: var(--ink-fixed); box-shadow: 0 2px 0 var(--ink); font-family: var(--font-display); font-weight: 800; }
+.k-tile.picked { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--honey), 0 3px 0 3px var(--ink); }
+.k-tile.back { background: #22305f; color: transparent; }
+[data-side='0'] { --piece: var(--p0); }
+[data-side='1'] { --piece: var(--p1); }
+[data-side='2'] { --piece: var(--p2); }
+[data-side='3'] { --piece: var(--p3); }
+
+/* ---------- motion ---------- */
+.k-drop { animation: k-drop 0.32s cubic-bezier(0.25, 0.9, 0.35, 1.2) both; }
+.k-pop { animation: k-pop 0.22s ease-out both; }
+.k-shake { animation: k-shake 0.3s ease-in-out; }
+.k-glow { animation: k-glow 1.2s ease-in-out infinite; }
+@keyframes k-drop { from { transform: translateY(-60%) scale(0.9); opacity: 0; } }
+@keyframes k-pop { from { transform: scale(0.6); opacity: 0; } }
+@keyframes k-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes k-glow { 50% { box-shadow: 0 0 0 4px var(--honey); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }

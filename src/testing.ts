@@ -1,5 +1,5 @@
 // Testing a game's rules without a browser: play a game move by move in an ordinary test (node:test, Vitest,
-// anything), with the same checks Kampuse makes. A rules bug throws a RulesError; a refused move comes back
+// anything), with the same checks Kampüse makes. A rules bug throws a RulesError; a refused move comes back
 // as { refused }.
 //
 //   const game = startGame(rules, { players: 2, seed: 7 })
@@ -10,7 +10,7 @@
 //   assert.deepEqual(report.problems, [])
 
 import { RulesError, endWithoutLeave, fuzz as fuzzRules, hostRefusal, legalMoves, play, replay, rulesOf, status, stepSeed, viewOf, type FuzzOptions, type FuzzReport, type Note, type Step } from './judge'
-import type { Result } from './protocol'
+import { fill, type Result } from './protocol'
 import type { Rules } from './rules'
 
 export { RulesError, type FuzzOptions, type FuzzReport, type Note, type Step }
@@ -29,7 +29,7 @@ export type TestGame<State, Move, View> = {
   readonly notes: Note[]
   /** Every step the rules took. */
   readonly steps: Step[]
-  /** A move, as a screen would send it: refused by Kampuse (not your turn, game over) or by the rules, or taken. */
+  /** A move, as a screen would send it: refused by Kampüse (not your turn, game over) or by the rules, or taken. */
   move(side: number, move: Move): { ok: true } | { refused: string }
   /** The turn's clock runs out for a side: timeout(), else a random move from moves(), else they leave. */
   timeout(side: number): void
@@ -63,7 +63,7 @@ export function startGame<State, Move, View>(rules: Rules<State, Move, View>, op
   /** Plays a step: null when the rules took it, else why they refused. */
   const apply = (step: Step): string | null => {
     const out = play(r, step, state, players, notes)
-    if ('refused' in out) return out.refused
+    if ('refused' in out) return fill(out.refused.text, out.refused.vars)
     state = out.state
     steps.push(step)
     ;({ turn, over } = status(r, state, players, notes))

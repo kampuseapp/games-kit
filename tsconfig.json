@@ -3,8 +3,15 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "node"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client",
+      "node"
+    ],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -14,10 +21,24 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@kampuse/games-kit": ["./src/index.ts"],
-      "@kampuse/games-kit/rules": ["./src/rules.ts"],
-      "@kampuse/games-kit/testing": ["./src/testing.ts"]
+      "@kampuse/games-kit": [
+        "./src/index.ts"
+      ],
+      "@kampuse/games-kit/rules": [
+        "./src/rules.ts"
+      ],
+      "@kampuse/games-kit/testing": [
+        "./src/testing.ts"
+      ]
     }
   },
-  "include": ["src", "simulator", "examples", "games", "scripts", "vite.config.ts"]
+  "include": [
+    "src",
+    "host",
+    "cli",
+    "simulator",
+    "examples",
+    "games",
+    "test"
+  ]
 }

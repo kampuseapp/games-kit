@@ -1,4 +1,3 @@
-// Kampuse Games Kit: everything a game imports.
+// Kampüse Games Kit: everything a game's screen imports. Its rules import '@kampuse/games-kit/rules'.
 export { connect, type Kampuse } from './screen'
-export { defineRules, refuse, isRefusal, type Rules, type Ctx, type Refusal } from './rules'
-export { KIT_VERSION, LIMITS, type GameKind, type Player, type Result, type Turn, type Welcome, type HostMsg, type ScreenMsg } from './protocol'
+export { KIT_VERSION, LIMITS, SOUNDS, type GameKind, type Line, type Player, type Result, type Sound, type TimeOfDay, type Turn, type Welcome } from './protocol'
