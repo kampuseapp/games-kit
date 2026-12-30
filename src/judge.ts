@@ -320,11 +320,11 @@ export function play(r: AnyRules, step: Step, state: unknown, players: number, n
   return { state: next }
 }
 
-/** A game played again from its steps: the state it ends in, as JSON. */
-export function replay(r: AnyRules, steps: Step[], players: number): string {
+/** A game played again from its steps: the state it ends in, as JSON. With `fresh`, by rules set up anew for each step. */
+export function replay(r: AnyRules, steps: Step[], players: number, fresh?: () => AnyRules): string {
   let state: unknown = null
   for (const step of steps) {
-    const out = play(r, step, state, players, [])
+    const out = play(fresh ? fresh() : r, step, state, players, [])
     if ('refused' in out) throw new RulesError(`On replay, a move the game took was turned down: ${out.refused.text}`)
     state = out.state
   }
@@ -366,6 +366,8 @@ export type FuzzOptions = {
   timeouts?: number
   /** Share of steps where the side leaves the table instead (default 0.01). */
   leaves?: number
+  /** Sets the rules up anew, as Kampüse does for every question: some games are played again so, to find what they keep outside the state. */
+  fresh?: () => AnyRules
 }
 
 export type FuzzReport = {
@@ -504,7 +506,7 @@ export function fuzz(r: AnyRules, opts: FuzzOptions = {}): FuzzReport {
         else report.draws++
       } else if (!stopped) problem(`A game went ${maxSteps} steps without ending.`, g, steps.length)
       // Every game must replay the same from its steps.
-      if (replay(r, steps, players) !== JSON.stringify(state))
+      if (replay(r, steps, players, g < 20 ? opts.fresh : undefined) !== JSON.stringify(state))
         problem('A game played again from its steps ended differently: the rules depend on something besides the state and ctx.', g, steps.length)
     } catch (e) {
       problem(describe(e), g, steps.length)

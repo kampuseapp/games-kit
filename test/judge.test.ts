@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import xox from '../examples/xox/rules'
 import { readAnswer } from '../host/verify'
-import { clocks } from '../src/judge'
+import { clocks, fuzz as judged, rulesOf } from '../src/judge'
 import { LIMITS } from '../src/protocol'
 import { fuzz } from '../src/testing'
 
@@ -54,4 +54,24 @@ test('a computer that was busy for a moment is no fault of the rules', () => {
 test('rules that are slow every time are told', () => {
   const { problems } = fuzz(slowly(() => true), { games: 1, seed: 3 })
   assert.ok(problems.length > 0 && problems.every((p) => p.text.startsWith('rules.view took')))
+})
+
+test('rules that keep something for the next move are found out, though each game starts them over', () => {
+  const make = () => {
+    let moves = 0
+    return {
+      ...xox,
+      setup: (...a: Parameters<typeof xox.setup>) => {
+        moves = 0
+        return xox.setup(...a)
+      },
+      move: (...a: Parameters<typeof xox.move>) => {
+        const out = xox.move(...a)
+        return 'refused' in out ? out : { ...out, moves: ++moves }
+      },
+    }
+  }
+  const rules = () => rulesOf(make(), []).rules
+  assert.deepEqual(judged(rules(), { games: 5 }).problems, [])
+  assert.match(judged(rules(), { games: 5, fresh: rules }).problems[0]?.text ?? '', /ended differently/)
 })

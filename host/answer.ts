@@ -7,10 +7,11 @@ export type RunnerAnswer =
   | { ok: true; has?: Has; state?: unknown; shown?: Shown; refused?: Said; move?: unknown; notes: Note[] }
   | { ok: false; error: string; notes: Note[] }
 
-export function answer(game: unknown, ask: RunnerAsk): RunnerAnswer {
+/** `make` sets the rules up (rules.js): anew for each question, so that they can keep nothing from one to the next. */
+export function answer(make: () => unknown, ask: RunnerAsk): RunnerAnswer {
   const notes: Note[] = []
   try {
-    const { rules, has } = rulesOf(game, notes)
+    const { rules, has } = rulesOf(make(), notes)
     if (ask.op === 'has') return { ok: true, has, notes }
     if (ask.op === 'bot') return { ok: true, move: botMove(rules, ask.state, ask.side, ask.players, ask.level, ask.seed, ask.now, notes), notes }
     const out = play(rules, ask.step, ask.state, ask.players, notes)
