@@ -4,6 +4,7 @@
 //
 // It is one more wall and not a promise: on this version of Node the network is only taken away by name. That is why the code is read
 // first, why the check on a pull request also runs with no network at all, and why nobody runs a stranger's game on their own computer.
+import { still } from '../host/still'
 import { fuzz, rulesOf, type FuzzReport, type Note } from '../src/judge'
 
 export type RulesReport = { error?: string; notes?: Note[]; has?: { moves: boolean; timeout: boolean; leave: boolean }; scores?: boolean; runs?: { players: number; games: number; ended: number; wins: number[]; draws: number; problems: FuzzReport['problems'] }[]; said?: string[] }
@@ -22,7 +23,10 @@ else {
   let report: RulesReport
   try {
     const notes: Note[] = []
-    const { rules, has } = rulesOf(await import(file), notes)
+    // As in Kampüse: the room is nailed down before the rules are set up in it.
+    const { make } = (await import(file)) as { make: () => unknown }
+    still()
+    const { rules, has } = rulesOf(make(), notes)
     // Every text the rules say in English, met along the way: each must have its Turkish.
     const said = new Set<string>()
     const hear = (line: unknown) => {
@@ -37,7 +41,7 @@ else {
       scores: !!rules.scores,
       runs: has.moves
         ? counts.map(Number).map((players) => {
-            const r = fuzz(heard, { games: 300, players, seed: 7 + players })
+            const r = fuzz(heard, { games: 300, players, seed: 7 + players, fresh: () => rulesOf(make(), []).rules })
             return { players, games: r.games, ended: r.ended, wins: r.wins, draws: r.draws, problems: r.problems }
           })
         : [],

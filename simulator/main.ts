@@ -196,6 +196,7 @@ async function newGame() {
     try {
       await mine.load()
     } catch (e) {
+      if (runner !== mine) return
       const why = e instanceof Error ? e.message : String(e)
       log('error', 'rules', why)
       $('tables').append(h('p', { class: 'empty' }, `The rules did not load: ${why}`))

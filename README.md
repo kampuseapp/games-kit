@@ -105,7 +105,7 @@ export default defineRules<State, Move, View>({
 
 The last five are yours to leave out.
 
-- The state is plain JSON, and all there is: nothing is kept outside it.
+- The state is plain JSON, and all there is: the rules are set up anew for every move, so nothing kept outside it is there for the next.
 - Chance is `ctx.random()` and time is `ctx.now`, so that a game can be played again the same.
 - A move comes from a phone: check everything in it.
 - Show nobody what they may not see. Anything in a view can be read by the one it is sent to.

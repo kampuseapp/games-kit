@@ -207,6 +207,8 @@ export class Table {
     } catch (e) {
       // Stuck (stopped by the time limit), broken, or answering nonsense: the step is dropped and the state stays as it was.
       const why = e instanceof Error ? e.message : String(e)
+      // A new game was started meanwhile: no fault of the rules.
+      if (this.closed) return false
       this.out.log('error', 'rules', why)
       if (from !== null) this.refuse(from, 'The game hit a problem.')
       if (step.op !== 'move') {
@@ -269,7 +271,7 @@ export class Table {
         if (res.move === null) return this.out.log('error', 'rules', `It is ${this.name(side)}'s turn, but rules.moves lists nothing for them.`)
         void this.move(side, res.move, 'bot')
       } catch (e) {
-        this.out.log('error', 'rules', e instanceof Error ? e.message : String(e))
+        if (!this.closed) this.out.log('error', 'rules', e instanceof Error ? e.message : String(e))
       }
     }, BOT_MS)
   }

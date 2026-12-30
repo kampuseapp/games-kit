@@ -26,7 +26,7 @@ export type Built = {
   html: string
   /** The page's Content-Security-Policy, for the header it is served with (it is in the page as well). */
   csp: string
-  /** The rules as one module; null for a solo game. */
+  /** The rules as one module, whose make() sets them up; null for a solo game. */
   rules: string | null
   /** sha256 of the page, the rules and the manifest: a version of a game is this, and nothing else. */
   hash: string
@@ -137,6 +137,21 @@ async function bundle(entry: string, plugin: Plugin): Promise<string> {
   }
 }
 
+/**
+ * The rules and everything they import, as one module with one function in it, `make()`, which sets them up: whoever asks them anything
+ * has them made anew for it, so nothing they keep outside the state lasts (host/still.ts).
+ */
+async function bundleRules(entry: string, plugin: Plugin): Promise<string> {
+  const build = await rolldown({ input: entry, cwd: KIT, plugins: [plugin], platform: 'browser', tsconfig: false, logLevel: 'silent', treeshake: true })
+  try {
+    const { output } = await build.generate({ format: 'iife', name: 'game', exports: 'named', minify: true, codeSplitting: false, sourcemap: false })
+    if (output.length !== 1) throw new Error('The rules are one module: they came out in several pieces.')
+    return `export const make = () => {\n${output[0].code}\nreturn game\n}\n`
+  } finally {
+    await build.close()
+  }
+}
+
 /** What a game's index.html puts in its page: its body, without the tags that load its files (the build does). None: an empty #app. */
 function bodyOf(gameDir: string): { body: string; css: string[]; scripts: string[] } {
   const file = join(gameDir, 'index.html')
@@ -217,7 +232,7 @@ ${page.body}
 </body>
 </html>
 `
-  const rules = manifest.kind === 'table' ? await bundle(join(gameDir, 'rules.ts'), inside(gameDir, tr, manifest.kit, [], true)) : null
+  const rules = manifest.kind === 'table' ? await bundleRules(join(gameDir, 'rules.ts'), inside(gameDir, tr, manifest.kit, [], true)) : null
   const hash = createHash('sha256').update(html).update('\0').update(rules ?? '').update('\0').update(JSON.stringify(manifest)).digest('hex')
   return { manifest, problems, html, csp, rules, hash }
 }
