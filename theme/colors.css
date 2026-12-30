@@ -1,0 +1,100 @@
+/* Kampüse's colours and letters: the variables kampuse.css is made of, and yours to use. */
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; src: url('./fonts/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; src: url('./fonts/bricolage-grotesque-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-0130, U+0132-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400 700; src: url('./fonts/instrument-sans-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400 700; src: url('./fonts/instrument-sans-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-0130, U+0132-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0; }
+
+:root {
+  /* The same at every hour. */
+  --honey: #ffc233;
+  --comb: #e08a00;
+  --mint: #2bb673;
+  --alert: #e5484d;
+  --blue: #3b82f6;
+  /* Ink that stays dark on honey and on pale pieces, whatever the hour. */
+  --ink-fixed: #0e2148;
+  --cream: #fff8e6;
+  /* One colour a player, by side. Put a mark in the pieces too (.k-disc takes a letter): some eyes cannot tell red from green. */
+  --p0: #ffc233;
+  --p1: #3b82f6;
+  --p2: #e5484d;
+  --p3: #2bb673;
+  --font-display: 'Bricolage Grotesque', 'Avenir Next', system-ui, sans-serif;
+  --font: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+  --sky: #bfe3f5;
+  --ink: #0e2148;
+  --text: #0e2148;
+  --text-soft: #4a5a7d;
+  --muted: #9aa6bd;
+  --surface: #f6f8fc;
+  --surface-2: #e4eaf4;
+  --press: #d5deee;
+  --card: #ffffff;
+  --field: #ffffff;
+  --solid: #0e2148;
+  --on-solid: #ffffff;
+  --band: #0e2148;
+  --glow: #1c3a78;
+  --honey-soft: #ffe9a8;
+  --mint-soft: #c9f0dc;
+  --alert-soft: #fbd5d6;
+  --mint-text: #0f6b3f;
+  --alert-text: #a1262a;
+}
+:root[data-time='dawn'] {
+  --sky: #f4cdbf;
+  --ink: #2d1e55;
+  --text: #2d1e55;
+  --text-soft: #6d5c8a;
+  --muted: #b3a1b5;
+  --surface: #fff5f0;
+  --surface-2: #f9e1da;
+  --press: #f1d0c7;
+  --card: #fffdfb;
+  --field: #fffdfb;
+  --solid: #2d1e55;
+  --band: #2d1e55;
+  --glow: #a2496f;
+  --honey-soft: #ffe3a3;
+  --mint-soft: #cfeeda;
+  --alert-soft: #fbd0d3;
+}
+:root[data-time='dusk'] {
+  --sky: #f3bd92;
+  --ink: #3b1b3d;
+  --text: #3b1b3d;
+  --text-soft: #7b5873;
+  --muted: #b99c93;
+  --surface: #fff1df;
+  --surface-2: #f8dcbc;
+  --press: #f0cba3;
+  --card: #fffaf0;
+  --field: #fffaf0;
+  --solid: #3b1b3d;
+  --band: #3b1b3d;
+  --glow: #b3562c;
+  --honey-soft: #ffdc8f;
+  --mint-soft: #d3ebc9;
+  --alert-soft: #fbcfc6;
+}
+:root[data-time='night'] {
+  --sky: #16223f;
+  --ink: #050b1f;
+  --text: #ecf1ff;
+  --text-soft: #a7b6dc;
+  --muted: #7284b3;
+  --surface: #1c2c59;
+  --surface-2: #283c74;
+  --press: #324a8c;
+  --card: #3a529b;
+  --field: #111d42;
+  --solid: #ecf1ff;
+  --on-solid: #0e2148;
+  --band: #0b1433;
+  --glow: #14285e;
+  --honey-soft: #5b4a1c;
+  --mint-soft: #1c5140;
+  --alert-soft: #612b3a;
+  --mint-text: #8be8b9;
+  --alert-text: #ffb3b6;
+}

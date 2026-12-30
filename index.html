@@ -1,28 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <!-- A game's frame may show its own page and nothing else: were it to go elsewhere (with something in the address), it is stopped here. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self'; object-src 'none'; base-uri 'self'" />
     <title>Kampüse Games Kit</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/simulator/style.css" />
   </head>
   <body>
     <header class="bar">
-      <h1>🐝 Kampüse Games Kit <span>simulator</span></h1>
+      <h1>🐝 <span id="title">Kampüse Games Kit</span></h1>
       <div class="controls">
         <select id="game" aria-label="Game"></select>
         <select id="players" aria-label="Players"></select>
-        <label id="clock-wrap" title="Run the turn clock (game.json turnSeconds)"><input id="clock" type="checkbox" /> ⏱ Clock</label>
-        <label id="watch-wrap" title="Add a screen for someone watching"><input id="watch" type="checkbox" /> 👀 Watcher</label>
+        <select id="robots" aria-label="Robots">
+          <option value="low">🤖 Easy</option>
+          <option value="mid">🤖 Middle</option>
+          <option value="high">🤖 Hard</option>
+        </select>
+        <select id="time" aria-label="Time of day">
+          <option value="day">☀️ Day</option>
+          <option value="dusk">🌇 Dusk</option>
+          <option value="night">🌙 Night</option>
+          <option value="dawn">🌅 Dawn</option>
+        </select>
         <select id="lang" aria-label="Language">
           <option value="tr">Türkçe</option>
           <option value="en">English</option>
         </select>
+        <label id="clock-wrap" title="Run the turn clock (game.json turnSeconds)"><input id="clock" type="checkbox" /> ⏱ Clock</label>
         <button id="fuzz" class="btn" title="Play 200 random games from rules.moves() to find what breaks">🎲 Fuzz</button>
-        <button id="new" class="btn btn-honey">New game</button>
+        <button id="new" class="btn">New game</button>
+        <span class="mode" role="group" aria-label="Mode">
+          <button data-mode="play" title="Play it as a student does, against robots">▶ Play</button>
+          <button data-mode="bench" title="Every player's screen side by side, with the log and the state">🛠 Workbench</button>
+        </span>
       </div>
     </header>
     <main>
@@ -44,6 +57,7 @@
         </div>
       </aside>
     </main>
-    <script type="module" src="/simulator/main.ts"></script>
+    <footer id="stamp" class="stamp"></footer>
+    <script type="module" src="./simulator/main.ts"></script>
   </body>
 </html>

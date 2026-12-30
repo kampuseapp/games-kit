@@ -1,9 +1,16 @@
 {
   "id": "xox",
+  "kit": 2,
   "name": "XOX",
-  "emoji": "⭕",
+  "emoji": "❌",
   "kind": "table",
   "players": { "min": 2, "max": 2 },
   "turnSeconds": 20,
-  "about": "Three in a row. The kit's example of a table game: rules.ts judges every move, screen.ts draws the board."
+  "about": { "tr": "Üçünü yan yana getiren kazanır.", "en": "Three in a row wins." },
+  "how": [
+    { "tr": "Sıran gelince boş bir kareye dokun.", "en": "On your turn, tap an empty square." },
+    { "tr": "İşaretlerinden üçünü yan yana, alt alta ya da çapraz dizen kazanır.", "en": "Three of your marks in a row, a column or a diagonal wins." }
+  ],
+  "by": "kampuse",
+  "table": "navy"
 }
