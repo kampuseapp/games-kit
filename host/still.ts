@@ -33,6 +33,11 @@ export function still(): () => void {
           // Fixed by the machine itself: what it holds is frozen below.
         }
     }
+  // Some machines make a name only as it is first used, which a room nailed down would not let them do: made now, and kept as it is.
+  for (const key of LANGUAGE) {
+    const was = getOwnPropertyDescriptor(globalThis, key)
+    if (was?.get && was.configurable) defineProperty(globalThis, key, { value: (globalThis as Record<string, unknown>)[key], writable: true, enumerable: false, configurable: true })
+  }
   // The last match of any expression is kept here for all to read.
   for (const key of ownKeys(RegExp)) if (typeof key === 'string' && /^(?:input|last|left|right|\$)/.test(key)) deleteProperty(RegExp, key)
 
