@@ -29,6 +29,9 @@
       ],
       "@kampuse/games-kit/testing": [
         "./src/testing.ts"
+      ],
+      "@kampuse/games-kit/guide": [
+        "./src/guide.ts"
       ]
     }
   },

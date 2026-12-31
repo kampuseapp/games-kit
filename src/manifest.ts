@@ -29,6 +29,10 @@ export type Manifest = {
   /** The maker's Kampüse username: "Yapan: @username". Empty for none. */
   by: string
   table: TableColor
+  /** Whether each player's colour and mark (var(--p0)…, .k-mark) stand by their name, for a game whose pieces have them. */
+  colors: boolean
+  /** Whether it has a guide.ts, which plays "How to play" on the game's own board. Set by the kit. */
+  guide: boolean
 }
 
 /** Files that would change how a game is built rather than what it is: never in a game's folder. */
@@ -88,7 +92,8 @@ export function checkManifest(raw: unknown, folder: string): { manifest: Manifes
   if (by && !/^[a-z0-9._]{2,30}$/i.test(by)) problems.push('"by" must be your Kampüse username.')
   const table = (TABLES as readonly unknown[]).includes(r.table) ? (r.table as TableColor) : 'navy'
   if (r.table !== undefined && table !== r.table) problems.push(`"table" must be one of ${TABLES.join(', ')}.`)
-  const known = new Set(['id', 'kit', 'name', 'emoji', 'kind', 'players', 'turnSeconds', 'about', 'how', 'by', 'table'])
+  const known = new Set(['id', 'kit', 'name', 'emoji', 'kind', 'players', 'turnSeconds', 'about', 'how', 'by', 'table', 'colors'])
+  if (r.colors !== undefined && typeof r.colors !== 'boolean') problems.push('"colors" must be true or false.')
   for (const key of Object.keys(r)) if (!known.has(key)) problems.push(`"${key}" is not a game.json field.`)
-  return { manifest: { id, kit, name, emoji, kind, players: { min, max }, turnSeconds, about, how, by, table }, problems }
+  return { manifest: { id, kit, name, emoji, kind, players: { min, max }, turnSeconds, about, how, by, table, colors: r.colors === true, guide: false }, problems }
 }

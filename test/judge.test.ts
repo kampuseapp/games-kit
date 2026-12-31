@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import xox from '../examples/xox/rules'
 import { readAnswer } from '../host/verify'
-import { clocks, fuzz as judged, rulesOf } from '../src/judge'
+import { FIRST_TURN_MS, clocks, fuzz as judged, rulesOf } from '../src/judge'
 import { LIMITS } from '../src/protocol'
 import { fuzz } from '../src/testing'
 
@@ -16,6 +16,8 @@ test('when several play at once, a move gives nobody else more time', () => {
 })
 test('the start starts everyone who is waited for', () => {
   assert.deepEqual(clocks([], [0, 0, 0], [0, 2], null, 500), [500, 0, 500])
+  // The first turns are longer.
+  assert.deepEqual(clocks([0], [100, 0], [1], 0, 500, true), [0, 500 + FIRST_TURN_MS])
 })
 
 const shown = { turn: [0], over: null, views: [{}, {}], watcher: {}, scores: null, says: [null, null, null] }

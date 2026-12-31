@@ -5,7 +5,8 @@
 // It is one more wall and not a promise: on this version of Node the network is only taken away by name. That is why the code is read
 // first, why the check on a pull request also runs with no network at all, and why nobody runs a stranger's game on their own computer.
 import { still } from '../host/still'
-import { fuzz, rulesOf, type FuzzReport, type Note } from '../src/judge'
+import type { Guide } from '../src/guide'
+import { fuzz, notPlain, rulesOf, status, viewOf, type FuzzReport, type Note } from '../src/judge'
 
 export type RulesReport = { error?: string; notes?: Note[]; has?: { moves: boolean; timeout: boolean; leave: boolean }; scores?: boolean; runs?: { players: number; games: number; ended: number; wins: number[]; draws: number; problems: FuzzReport['problems'] }[]; said?: string[] }
 
@@ -19,7 +20,30 @@ for (const name of ['process', 'fetch', 'WebSocket', 'EventSource', 'XMLHttpRequ
   }
 
 if (mode === 'tests') await import(file)
-else {
+else if (mode === 'guide') {
+  // Every step of guide.ts: a state the rules know, which they can show. (Its taps are pressed on the screen, so only there.)
+  let report: RulesReport = {}
+  try {
+    const { default: guide } = (await import(file)) as { default: Guide }
+    const { rules } = rulesOf(guide.rules, [])
+    if (guide.steps.length !== Number(counts[1])) throw new Error(`guide.ts has ${guide.steps.length} steps, and "how" in game.json ${counts[1]}: one for each.`)
+    guide.steps.forEach((step, i) => {
+      try {
+        if (!step.play.length) throw new Error('nothing happens in it.')
+        if (step.state === undefined) return
+        const odd = notPlain(step.state, 'state')
+        if (odd) throw new Error(`${odd}.`)
+        status(rules, step.state, Number(counts[0]), [])
+        viewOf(rules, step.state, 0, [])
+      } catch (e) {
+        throw new Error(`step ${i + 1}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    })
+  } catch (e) {
+    report = { error: e instanceof Error ? e.message : String(e) }
+  }
+  print(`\n${mark}${JSON.stringify(report)}\n`)
+} else {
   let report: RulesReport
   try {
     const notes: Note[] = []

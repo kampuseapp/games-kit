@@ -20,6 +20,7 @@
     ".": "./src/index.ts",
     "./rules": "./src/rules.ts",
     "./testing": "./src/testing.ts",
+    "./guide": "./src/guide.ts",
     "./host/*": "./host/*.ts",
     "./package.json": "./package.json"
   },

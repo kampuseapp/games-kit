@@ -15,7 +15,7 @@ import { basename, extname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { rolldown } from 'rolldown'
 import { NOT_IN_A_GAME, type Manifest } from '../src/manifest'
-import { KIT, buildGame, buildRunner, buildTest, readGame, type Built } from './build-game'
+import { KIT, buildGame, buildGuide, buildRunner, buildTest, readGame, type Built } from './build-game'
 import { hiddenIn, readCode, type Found } from './code'
 import type { RulesReport } from './sealed'
 
@@ -99,7 +99,7 @@ function readFiles(gameDir: string): { files: string[]; total: number; problems:
 }
 
 /** Runs built modules in a process that can read only the folder they are in. */
-async function sealed(mode: 'rules' | 'tests', code: string, args: string[], seconds: number) {
+async function sealed(mode: 'rules' | 'tests' | 'guide', code: string, args: string[], seconds: number) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'kampuse-')))
   try {
     const build = await rolldown({ input: join(KIT, 'cli/sealed.ts'), cwd: KIT, platform: 'node', tsconfig: false, logLevel: 'silent' })
@@ -201,6 +201,11 @@ export async function check(dir: string, o: Options): Promise<boolean> {
   say(built.html.length <= FILES.page, `page: ${Math.round(built.html.length / 1000)} KB in one file${built.html.length > FILES.page ? ` (at most ${FILES.page / 1_000_000} MB)` : ''}`)
 
   if (built.rules !== null && !o.pack) await checkRules(manifest, built.rules, tr, say)
+  if (manifest.guide && !o.pack) {
+    const run = await sealed('guide', await buildGuide(gameDir), [String(manifest.players.min), String(manifest.how.length)], 60)
+    const wrong = run.report ? run.report.error : `it could not run\n${run.out.trim().slice(-800)}`
+    say(!wrong, `how to play: ${wrong ?? `${manifest.how.length} steps, played on the board`}`)
+  } else if (manifest.kind === 'table' && manifest.kit === 2 && !o.pack) console.log('· no guide.ts: with one, "How to play" is played on your own board (see examples/xox)')
   const tests = o.pack ? [] : files.filter((f) => f.endsWith('.test.ts'))
   for (const file of tests) {
     const run = await runTest(gameDir, file)

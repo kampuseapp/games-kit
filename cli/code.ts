@@ -100,17 +100,18 @@ function programOf(roots: string[], gameDir: string, dom: boolean): ts.Program {
     lib: dom ? ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'] : ['lib.es2022.d.ts'],
   }
   const host = ts.createCompilerHost(options)
-  const lib = dirname(host.getDefaultLibFileName(options))
+  // (Resolved: TypeScript writes its paths with /, and Windows with \.)
+  const lib = resolve(dirname(host.getDefaultLibFileName(options)))
   const mine = (f: string) => within(gameDir, resolve(f)) || within(join(KIT, 'src'), resolve(f)) || within(lib, resolve(f))
   const { fileExists, readFile, getSourceFile } = host
   host.fileExists = (f) => mine(f) && fileExists.call(host, f)
   host.readFile = (f) => (mine(f) ? readFile.call(host, f) : undefined)
   host.getSourceFile = (f, ...rest) => (mine(f) ? getSourceFile.call(host, f, ...rest) : undefined)
-  const kit: Record<string, string> = { '@kampuse/games-kit': 'index.ts', '@kampuse/games-kit/rules': 'rules.ts', '@kampuse/games-kit/testing': 'testing.ts' }
+  const kit: Record<string, string> = { '@kampuse/games-kit': 'index.ts', '@kampuse/games-kit/rules': 'rules.ts', '@kampuse/games-kit/testing': 'testing.ts', '@kampuse/games-kit/guide': 'guide.ts' }
   host.resolveModuleNameLiterals = (names, from) =>
     names.map((n) => {
       const path = kit[n.text] ? join(KIT, 'src', kit[n.text]) : n.text.startsWith('.') ? find(resolve(dirname(from), n.text)) : null
-      return { resolvedModule: path?.endsWith('.ts') && mine(path) ? { resolvedFileName: path, extension: ts.Extension.Ts, isExternalLibraryImport: false } : undefined }
+      return { resolvedModule: path?.endsWith('.ts') && mine(path) ? { resolvedFileName: path.split(sep).join('/'), extension: ts.Extension.Ts, isExternalLibraryImport: false } : undefined }
     })
   return ts.createProgram([...roots, join(KIT, 'src/files.d.ts')], options, host)
 }
@@ -178,7 +179,7 @@ function readFile(program: ts.Program, path: string, where: Where, report: CodeR
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
       const spec = text(node.moduleSpecifier) ?? ''
       const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword : node.isTypeOnly
-      const kit = spec === '@kampuse/games-kit/rules' || (spec === '@kampuse/games-kit' && (!where.rules || typeOnly)) || (where.test && ['@kampuse/games-kit/testing', 'node:test', 'node:assert', 'node:assert/strict'].includes(spec))
+      const kit = spec === '@kampuse/games-kit/rules' || (['@kampuse/games-kit', '@kampuse/games-kit/guide'].includes(spec) && (!where.rules || typeOnly)) || (where.test && ['@kampuse/games-kit/testing', 'node:test', 'node:assert', 'node:assert/strict'].includes(spec))
       if (!kit && !(spec.startsWith('.') && !/[?#]/.test(spec) && within(where.gameDir, resolve(dirname(path), spec))))
         bad(node, `Imports "${spec}": ${where.rules ? "rules import only '@kampuse/games-kit/rules'" : where.test ? 'tests import only the kit, node:test, node:assert' : 'a game imports only the kit'} and the game's own files.`)
       return

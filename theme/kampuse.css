@@ -32,7 +32,7 @@ button:disabled { cursor: default; }
 .k-title { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; }
 .k-num { font-variant-numeric: tabular-nums; }
 /* A word straight on the felt: a little sticker, light at every hour (the felt is always dark). */
-.k-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink-fixed); box-shadow: 0 2px 0 var(--ink); font-size: 12px; font-weight: 700; }
+.k-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink-fixed); box-shadow: 0 2px 0 var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .k-chip-honey { background: var(--honey); }
 
 /* ---------- buttons ---------- */
@@ -66,12 +66,21 @@ button:disabled { cursor: default; }
 .k-tile { display: grid; place-items: center; border: 1.5px solid var(--ink); border-radius: 0.2em; background: var(--cream); color: var(--ink-fixed); box-shadow: 0 2px 0 var(--ink); font-family: var(--font-display); font-weight: 800; }
 .k-tile.picked { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--honey), 0 3px 0 3px var(--ink); }
 .k-tile.back { background: #22305f; color: transparent; }
+/* A mark for each player beside their colour: a dot, a ring, a diamond, a triangle. As big as a letter: set its font-size. */
+.k-mark { display: block; width: 1em; height: 1em; color: #fff; }
+.k-mark[data-side='0'] { border-radius: 50%; background: var(--ink-fixed); transform: scale(0.72); }
+.k-mark[data-side='1'] { border: 0.24em solid; border-radius: 50%; }
+.k-mark[data-side='2'] { background: currentColor; transform: rotate(45deg) scale(0.72); }
+.k-mark[data-side='3'] { background: currentColor; clip-path: polygon(50% 6%, 100% 94%, 0 94%); }
 [data-side='0'] { --piece: var(--p0); }
 [data-side='1'] { --piece: var(--p1); }
 [data-side='2'] { --piece: var(--p2); }
 [data-side='3'] { --piece: var(--p3); }
 
 /* ---------- motion ---------- */
+/* The finger of "How to play" (the kit puts it there). */
+.k-finger { position: fixed; z-index: 99; margin: -4px 0 0 -0.5em; font-size: 44px; line-height: 1; pointer-events: none; animation: k-finger 0.7s ease-in-out both; }
+@keyframes k-finger { from { transform: translateY(34px); opacity: 0; } 45% { transform: none; opacity: 1; } 65% { transform: translateY(5px) scale(0.86); } to { transform: none; } }
 .k-drop { animation: k-drop 0.32s cubic-bezier(0.25, 0.9, 0.35, 1.2) both; }
 .k-pop { animation: k-pop 0.22s ease-out both; }
 .k-shake { animation: k-shake 0.3s ease-in-out; }
