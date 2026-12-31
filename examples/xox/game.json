@@ -12,5 +12,6 @@
     { "tr": "İşaretlerinden üçünü yan yana, alt alta ya da çapraz dizen kazanır.", "en": "Three of your marks in a row, a column or a diagonal wins." }
   ],
   "by": "kampuse",
-  "table": "navy"
+  "table": "navy",
+  "colors": "xo"
 }

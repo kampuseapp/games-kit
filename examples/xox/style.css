@@ -1,5 +1,11 @@
 /* The theme has the board, the squares and the colours: only what is XOX's own is here. */
 .xox { --cols: 3; --rows: 3; --gap: 8px; }
-.xox .k-cell { border-radius: 14px; font-size: min(18vw, 84px); line-height: 1; }
-.xox .k-cell:not(.won)[data-side='0'] { color: var(--comb); }
-.xox .k-cell:not(.won)[data-side='1'] { color: var(--blue); }
+.xox .k-cell { border-radius: 14px; background: var(--face); }
+.xox .won { box-shadow: 0 0 0 4px var(--mint); }
+
+/* The marks, in their player's colour (--piece, by data-side) with an ink outline: a smaller shape on a larger one. */
+.x, .o { position: relative; width: 64%; aspect-ratio: 1; }
+.x::before, .x::after { content: ''; position: absolute; inset: 0; }
+.x::before { background: var(--ink-fixed); clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+.x::after { background: var(--piece); clip-path: polygon(20% 6%, 50% 36%, 80% 6%, 94% 20%, 64% 50%, 94% 80%, 80% 94%, 50% 64%, 20% 94%, 6% 80%, 36% 50%, 6% 20%); }
+.o { border-radius: 50%; background: radial-gradient(closest-side, transparent 45%, var(--ink-fixed) 46% 50%, var(--piece) 51% 92%, var(--ink-fixed) 93%); }

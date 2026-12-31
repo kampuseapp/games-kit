@@ -150,7 +150,7 @@ export class Stage {
         return h(
           'div',
           { class: `seat${n && !n.over && n.turn.includes(p.side) ? ' on' : ''}${won ? ' won' : ''}${p.in ? '' : ' gone'}`, 'data-side': p.side, title: p.in ? p.name : `${p.name}: ${this.t('left the table')}` },
-          h('span', { class: 'head' }, h('span', { class: 'face', style: `--c:${COLORS[p.side]}` }, n?.bots.has(p.side) ? '🤖' : [...p.name][0]), game.colors ? h('span', { class: 'colour', 'data-side': p.side }, h('i', { class: 'k-mark', 'data-side': p.side })) : null),
+          h('span', { class: 'head' }, h('span', { class: 'face', style: `--c:${COLORS[p.side]}` }, n?.bots.has(p.side) ? '🤖' : [...p.name][0]), game.colors ? h('span', { class: 'colour', 'data-side': p.side }, h('i', { class: 'k-mark', 'data-side': game.colors === 'xo' ? 'xo'[p.side] : p.side })) : null),
           h('span', { class: 'who' }, h('b', {}, p.side === me.side ? this.t('You') : p.name), score === null || score === undefined ? null : h('small', {}, String(score))),
         )
       }),

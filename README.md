@@ -15,7 +15,8 @@ written.
 | `rules.ts` | what the game allows (games at a table) |
 | `tr.json` | the Turkish for every text |
 | `guide.ts` | "How to play", played on your own board (about ten lines) |
-| `style.css`, pictures, sounds | if you need them: import them from `screen.ts` |
+| `style.css` | your own style, if you need any: it is in the page by itself |
+| pictures, sounds | if you need them: import them from `screen.ts` |
 | `rules.test.ts` | your tests, if you like |
 
 `examples/xox` is a whole game at a table, `examples/ari` one played alone. Both are short: read them first.
@@ -39,8 +40,9 @@ written.
 ```
 
 `id` is the folder's name and never changes. `kind` is `table`, or `solo` for a game played alone for a score. `how` is one to six short
-steps. `table` is the colour behind the board: navy, green, plum, teal, brick or paper. If your pieces are in the players' colours, add
-`"colors": true` and Kampüse shows each player's colour by their name.
+steps. `by` can be left out if you have no account yet. `table` is the colour behind the board: navy, green, plum, teal, brick or paper.
+If your pieces are in the players' colours, add `"colors": true` and Kampüse shows each player's colour and mark by their name (`"xo"` if
+the marks are X and O).
 
 ## The screen
 
@@ -71,11 +73,11 @@ The theme is in every page already, and follows the time of day. Use it, and the
 
 | | |
 |---|---|
-| `.k-board` with `--cols`, `--rows` | a board that fits every phone |
-| `.k-cell`, with `.can` `.last` `.won` | its squares: playable, last played, winning |
+| `.k-board` with `--cols`, `--rows` | a board that fits every phone; `--room: 66px` keeps that much height for keys under it |
+| `.k-cell`, with `.can` `.picked` `.last` `.won` | its squares: playable, chosen, last played, winning |
 | `.k-disc`, `.k-tile` (`.picked`, `.back`) | pieces, tiles and cards |
 | `data-side="0"` to `"3"` | a player's colour |
-| `.k-mark` | a player's mark, for eyes that cannot tell the colours apart |
+| `.k-mark` with `data-side` | a player's mark, for eyes that cannot tell the colours apart: put it in a piece, `font-size` is its size |
 | `.k-btn` (`-honey`, `-small`), `.k-chip`, `.k-card`, `.k-title`, `.k-num` | buttons, labels, panels, words, numbers |
 | `.k-drop` `.k-pop` `.k-shake` `.k-glow` | motion |
 | `--text` `--ink` `--card` `--surface` `--honey` `--mint` `--alert` … | the colours: [theme/colors.css](theme/colors.css) |
@@ -99,7 +101,7 @@ export default defineRules<State, Move, View>({
   moves: (state, side) => […],        // every move they could make
 
   scores: (state) => […],             // a number for each side, shown by their names
-  say: (state, side) => …,            // a line under the board, when there is something to say
+  say: (state, side) => …,            // a line under the board, while it is played
   good: (state, side) => …,           // how good it looks for them: with it, robots play well
   bot: (state, side, level, ctx) => …, // or what a robot plays, where something is hidden and it must not peek
   timeout: (state, side, ctx) => …,   // the clock ran out; without it, a move is made for them

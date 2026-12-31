@@ -60,7 +60,7 @@ export type Rules<State, Move = unknown, View = unknown> = {
   /**
    * A line about the game for this side (null: someone watching), which Kampüse shows under the board (optional): what the last move
    * did, what to do next. In English, with its Turkish in tr.json; `{p0}`…`{p3}` become the players' names. Null for nothing to say:
-   * whose turn it is, who won and why a move was refused are said by Kampüse already.
+   * whose turn it is, who won and why a move was refused are said by Kampüse already. Not asked once the game is over.
    */
   say?(state: State, side: number | null): Line | null
   /**
