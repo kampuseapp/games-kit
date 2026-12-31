@@ -135,6 +135,8 @@ h3 { margin: 12px 0 4px; font: 800 14px/1.2 var(--font-display); }
 
 /* "How to play", played by the game itself: its board, three quarters of the size. */
 .guide { position: relative; flex: none; height: 290px; margin: 12px 0 10px; overflow: hidden; border: 2px solid var(--ink); border-radius: 16px; }
+/* A round played alone has its pieces and its goal in the picture too. */
+.guide.tall { height: min(380px, 52vh); }
 .guide iframe { position: absolute; top: 0; left: 0; width: 133.34%; height: 133.34%; transform: scale(0.75); transform-origin: 0 0; pointer-events: none; }
 .guide-say { min-height: 40px; margin: 0; font-weight: 700; line-height: 1.4; }
 .guide-dots { display: flex; justify-content: center; gap: 6px; margin: 8px 0 12px; }

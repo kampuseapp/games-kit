@@ -25,14 +25,19 @@ else if (mode === 'guide') {
   let report: RulesReport = {}
   try {
     const { default: guide } = (await import(file)) as { default: Guide }
-    const { rules } = rulesOf(guide.rules, [])
+    // A game played alone has no rules: its states are its screen's own.
+    const rules = guide.rules === null ? null : rulesOf(guide.rules, []).rules
     if (guide.steps.length !== Number(counts[1])) throw new Error(`guide.ts has ${guide.steps.length} steps, and "how" in game.json ${counts[1]}: one for each.`)
     guide.steps.forEach((step, i) => {
       try {
         if (!step.play.length) throw new Error('nothing happens in it.')
-        if (step.state === undefined) return
+        if (step.state === undefined) {
+          if (!rules) throw new Error('it has no state to begin with.')
+          return
+        }
         const odd = notPlain(step.state, 'state')
         if (odd) throw new Error(`${odd}.`)
+        if (!rules) return
         status(rules, step.state, Number(counts[0]), [])
         viewOf(rules, step.state, 0, [])
       } catch (e) {

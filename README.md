@@ -138,6 +138,12 @@ export default defineGuide(rules, [          // one for each line of "how"
 ])
 ```
 
+`{ drag: '[data-piece="2"]', to: '[data-cell="12"]' }` carries something, and `{ wait: 700 }` waits. Let the board tell it: a few words in `how`
+are enough beside it.
+
+A game played alone has no rules to ask. Its steps are `defineSoloGuide([{ state, play }])`, and its screen shows each one with
+`kampuse.on('guide', (state) => …)` (see [examples/ari](examples/ari)).
+
 ## Trying it
 
 `npm run dev` opens the **workbench**: every player's phone side by side, with a log, the state, and what each player is sent. 🤖 lets a

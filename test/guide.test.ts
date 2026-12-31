@@ -13,6 +13,11 @@ test('XOX has a guide with a step for each line of "how"', () => {
   assert.equal(manifest.guide, true)
   assert.equal(guide.steps.length, manifest.how.length)
 })
+test('a game played alone has one too, with nothing to ask of rules', async () => {
+  const { manifest } = readGame(join(KIT, 'examples/ari'))
+  const { default: alone } = await import('../examples/ari/guide')
+  assert.deepEqual([manifest.kind, manifest.guide, alone.rules, alone.steps.length], ['solo', true, null, manifest.how.length])
+})
 test('a screen may say that a step of its guide was played, and nothing more with it', () => {
   assert.deepEqual(readScreenMsg({ t: 'guided', step: 9 }), { t: 'guided' })
 })

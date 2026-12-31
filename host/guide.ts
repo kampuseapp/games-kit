@@ -7,7 +7,7 @@ import { openFrame, type GameFrame } from './frame'
 export type GuideOptions = {
   src: string
   title: string
-  game: { id: string; players: { min: number }; how: unknown[] }
+  game: { id: string; players: { min: number }; how: unknown[]; /** Played alone. */ solo?: boolean }
   lang: 'tr' | 'en'
   time: TimeOfDay
   /** The step that is being shown, for its words. */
@@ -38,7 +38,7 @@ export function openGuide(o: GuideOptions): GameFrame {
     title: o.title,
     greet: () => {
       then(LONGEST)
-      return [{ t: 'welcome', game: o.game.id, kind: 'table', me: players[0], players, lang: o.lang, time: o.time, watching: false, guide: true }, { t: 'guide', step }]
+      return [{ t: 'welcome', game: o.game.id, kind: o.game.solo ? 'solo' : 'table', me: players[0], players, lang: o.lang, time: o.time, watching: false, guide: true }, { t: 'guide', step }]
     },
     heard: (msg) => {
       if (msg.t === 'guided') then(LOOK)

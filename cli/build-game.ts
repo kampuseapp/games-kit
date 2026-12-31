@@ -189,7 +189,7 @@ export function readGame(dir: string): { manifest: Manifest; problems: string[];
     } catch (e) {
       problems.push(`tr.json: ${e instanceof Error ? e.message : String(e)}`)
     }
-  return { manifest: { ...checked.manifest, guide: checked.manifest.kind === 'table' && isFile(join(dir, 'guide.ts')) }, problems, tr }
+  return { manifest: { ...checked.manifest, guide: isFile(join(dir, 'guide.ts')) }, problems, tr }
 }
 
 export async function buildGame(dir: string): Promise<Built> {

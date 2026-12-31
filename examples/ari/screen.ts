@@ -2,6 +2,8 @@
 // (A solo game's score is the phone's word, so Kampüse keeps solo boards friendly, not prized.)
 import { connect } from '@kampuse/games-kit'
 
+export type Bee = { x: number; y: number; gold?: boolean }
+
 const ROUND_MS = 30_000
 const kampuse = await connect()
 
@@ -31,12 +33,17 @@ function tick() {
 
 function spawn() {
   const gold = Math.random() < 0.08
+  const bee = show({ x: 10 + Math.random() * 80, y: 15 + Math.random() * 75, gold })
+  setTimeout(() => bee.remove(), gold ? 700 : 1200)
+}
+
+function show({ x, y, gold }: Bee) {
   const bee = document.createElement('button')
   bee.className = `bee${gold ? ' gold' : ''}`
   bee.textContent = '🐝'
   bee.setAttribute('aria-label', kampuse.t('Bee'))
-  bee.style.left = `${10 + Math.random() * 80}%`
-  bee.style.top = `${15 + Math.random() * 75}%`
+  bee.style.left = `${x}%`
+  bee.style.top = `${y}%`
   bee.onpointerdown = () => {
     score += gold ? 5 : 1
     kampuse.score(score)
@@ -44,7 +51,7 @@ function spawn() {
     bee.remove()
   }
   field.append(bee)
-  setTimeout(() => bee.remove(), gold ? 700 : 1200)
+  return bee
 }
 
 let timer = 0
@@ -62,3 +69,10 @@ go.onclick = () => {
 // Put away for a moment (the phone app closed): the round waits.
 kampuse.on('pause', () => (paused = true))
 kampuse.on('resume', () => (paused = false))
+
+// "How to play" (guide.ts): the bees a step begins with. These wait for the finger.
+kampuse.on('guide', (bees) => {
+  go.hidden = true
+  field.replaceChildren()
+  for (const bee of bees as Bee[]) show(bee)
+})
