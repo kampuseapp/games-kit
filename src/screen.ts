@@ -21,6 +21,8 @@ type Events<V> = {
   pause: () => void
   /** They came back. */
   resume: () => void
+  /** In "How to play" (solo games with a guide.ts): show the round as this step begins it, as if it had been so all along. */
+  guide: (state: unknown) => void
   /** The hour on campus turned (the theme has changed its colours already; for anything you draw on a canvas). */
   time: (time: TimeOfDay) => void
 }
@@ -81,7 +83,7 @@ const WAIT_MS = 10_000
 /** Connects to Kampüse (or the simulator) from inside its frame. Resolves once Kampüse has said who you are. */
 export function connect<V = unknown>(_game?: string): Promise<Kampuse<V>> {
   if (window.parent === window) return Promise.reject(new Error('Open this game in Kampüse or in the simulator (npm run dev).'))
-  const listeners: { [E in keyof Events<V>]: Set<Events<V>[E]> } = { view: new Set(), refused: new Set(), players: new Set(), pause: new Set(), resume: new Set(), time: new Set() }
+  const listeners: { [E in keyof Events<V>]: Set<Events<V>[E]> } = { view: new Set(), refused: new Set(), players: new Set(), pause: new Set(), resume: new Set(), guide: new Set(), time: new Set() }
   const emit = <E extends keyof Events<V>>(event: E, ...args: Parameters<Events<V>[E]>) => {
     for (const fn of listeners[event]) (fn as (...a: Parameters<Events<V>[E]>) => void)(...args)
   }
@@ -154,6 +156,10 @@ export function connect<V = unknown>(_game?: string): Promise<Kampuse<V>> {
               last = { view: turn.view as V, turn: turn.turn, over: turn.over, ends: null, seq: (last?.seq ?? 0) + 1 }
               emit('view', last)
               if (still) settle()
+            },
+            set(begins) {
+              emit('guide', begins)
+              settle()
             },
             done: () => send({ t: 'guided' }),
           })

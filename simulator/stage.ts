@@ -217,14 +217,14 @@ export class Stage {
     const dots = game.how.map((_, i) => h('i', { class: i ? '' : 'on' }))
     this.demo?.close()
     this.demo = openGuide({
-      src: screenUrl(game), title: this.t('How to play'), game, lang, time,
+      src: screenUrl(game), title: this.t('How to play'), game: { ...game, solo: game.kind === 'solo' }, lang, time,
       at: (n) => {
         words.textContent = game.how[n][lang]
         dots.forEach((d, i) => (d.className = i === n ? 'on' : ''))
       },
       problem: (t, d) => this.o.problem(t, d),
     })
-    return [h('div', { class: `guide felt felt-${game.table}` }, this.demo.el), words, h('div', { class: 'guide-dots', 'aria-hidden': 'true' }, ...dots)]
+    return [h('div', { class: `guide felt felt-${game.table}${game.kind === 'solo' ? ' tall' : ''}` }, this.demo.el), words, h('div', { class: 'guide-dots', 'aria-hidden': 'true' }, ...dots)]
   }
 
   /** The way out: asked first while a game is going on. */
