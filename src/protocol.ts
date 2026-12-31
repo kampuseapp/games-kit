@@ -82,6 +82,8 @@ export type Welcome = {
   lang: 'tr' | 'en'
   time: TimeOfDay
   watching: boolean
+  /** This page is the one in "How to play": it plays the game's guide.ts, and nobody is playing. */
+  guide?: boolean
 }
 
 /** From Kampüse to the screen. */
@@ -97,6 +99,8 @@ export type HostMsg =
   /** The student put the game away for a moment (closed the phone app, switched away), and came back. */
   | { t: 'pause' }
   | { t: 'resume' }
+  /** In "How to play": play this step of the guide. */
+  | { t: 'guide'; step: number }
 
 /** From the screen to Kampüse. */
 export type ScreenMsg =
@@ -109,6 +113,8 @@ export type ScreenMsg =
   | { t: 'buzz' }
   /** A game written for kit 1 has a leave button of its own: Kampüse asks "Leave the table?" as for its own. */
   | { t: 'leave' }
+  /** The step of the guide has been played. */
+  | { t: 'guided' }
 
 /** The one message sent with window.postMessage: the screen asking for its line. Kampüse's answer is the same shape, with the port. */
 export type Hello = { kampuse: typeof KIT_VERSION; t: 'hello' }
@@ -117,7 +123,7 @@ export const isHello = (data: unknown): data is Hello => {
   return !!d && typeof d === 'object' && d.kampuse === KIT_VERSION && d.t === 'hello'
 }
 
-const HOST_TYPES = new Set(['welcome', 'view', 'refused', 'players', 'time', 'pause', 'resume'])
+const HOST_TYPES = new Set(['welcome', 'view', 'refused', 'players', 'time', 'pause', 'resume', 'guide'])
 /** Whether a message on the line is one of Kampüse's. */
 export const isHostMsg = (data: unknown): data is HostMsg => !!data && typeof data === 'object' && HOST_TYPES.has((data as { t?: string }).t ?? '')
 
@@ -147,6 +153,8 @@ export function readScreenMsg(data: unknown): ScreenMsg | null {
       return { t: 'buzz' }
     case 'leave':
       return { t: 'leave' }
+    case 'guided':
+      return { t: 'guided' }
     default:
       return null
   }

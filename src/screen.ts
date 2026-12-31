@@ -7,6 +7,7 @@
 // Kampüse draws everything around the board: the players and their scores, whose turn it is and the clock, why a move was
 // refused, how to play, who won, and the way out. A screen draws the board, and nothing else.
 
+import { guiding } from './guiding'
 import { KIT_VERSION, fill, isHello, isHostMsg, type GameKind, type HostMsg, type Player, type ScreenMsg, type Sound, type TimeOfDay, type Turn, type Welcome } from './protocol'
 
 type Events<V> = {
@@ -64,6 +65,16 @@ const OLD = typeof __KAMPUSE_KIT__ !== 'undefined' && __KAMPUSE_KIT__ === 1
 const face = (p: Player) => ({ ...p, username: '', avatar: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="${['#ffc233', '#7fd1ff', '#ffb3b6', '#8be8b9'][p.side] ?? '#e4eaf4'}"/><text x="20" y="27" font-family="system-ui" font-size="19" font-weight="800" text-anchor="middle" fill="#0e2148">${[...p.name][0]?.toLocaleUpperCase('tr').replace(/[<&]/g, '') ?? ''}</text></svg>`)}` })
 const dressed = (players: Player[]) => (OLD ? players.map(face) : players)
 
+/** Ends whatever began to move: a step of the guide starts from a board that stands still. */
+function settle() {
+  for (const a of document.getAnimations())
+    try {
+      a.finish()
+    } catch {
+      // One that never ends goes on.
+    }
+}
+
 /** How long connect() waits for Kampüse before it gives up (ms). */
 const WAIT_MS = 10_000
 
@@ -101,7 +112,8 @@ export function connect<V = unknown>(_game?: string): Promise<Kampuse<V>> {
         if (event === 'pause' && paused) (fn as Events<V>['pause'])()
         return () => void listeners[event].delete(fn)
       },
-      move: (move) => send({ t: 'move', move }),
+      // In "How to play" the page plays with itself (guide.ts).
+      move: (move) => (state!.guide ? guiding.move?.(move) : send({ t: 'move', move })),
       score: (score, final = false) => send({ t: 'score', score: Number.isFinite(score) ? score : 0, final }),
       sound: (sound) => send({ t: 'sound', sound }),
       buzz: () => send({ t: 'buzz' }),
@@ -132,6 +144,20 @@ export function connect<V = unknown>(_game?: string): Promise<Kampuse<V>> {
           emit('view', last)
           break
         }
+        case 'guide':
+          if (!state?.guide) break
+          if (!guiding.run) return send({ t: 'guided' })
+          guiding.run(msg.step, {
+            side: state.me.side,
+            players: state.players.length,
+            show(turn, still) {
+              last = { view: turn.view as V, turn: turn.turn, over: turn.over, ends: null, seq: (last?.seq ?? 0) + 1 }
+              emit('view', last)
+              if (still) settle()
+            },
+            done: () => send({ t: 'guided' }),
+          })
+          break
         case 'refused':
           emit('refused', msg.reason)
           break

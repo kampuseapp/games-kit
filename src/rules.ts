@@ -76,6 +76,11 @@ export type Rules<State, Move = unknown, View = unknown> = {
    */
   good?(state: State, side: number): number
   /**
+   * What a robot plays (optional; it goes before good()). For games where something is hidden: trying moves out, as good() does, would let
+   * a robot peek, so choose here from what this side could know. Null: any legal move.
+   */
+  bot?(state: State, side: number, level: 'low' | 'mid' | 'high', ctx: Ctx): Move | null
+  /**
    * The turn's clock ran out for a side: what happens instead (play a move for them, or pass). Without it, a
    * random move from moves() is played; without either, running out of time counts as leaving.
    */

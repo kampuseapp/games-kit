@@ -232,6 +232,12 @@ export function botMove(r: AnyRules, state: unknown, side: number, players: numb
   if (!list?.length) return null
   const random = seeded(seed)
   const any = () => list[Math.floor(random() * list.length)]
+  if (r.bot) {
+    const chosen = call('bot', null, notes, () => r.bot!(structuredClone(state), side, level, ctxFor(players, seed, now)))
+    // moves() may list only some of what can be played, so the rules themselves say whether this can.
+    const fine = chosen !== null && notPlain(chosen, 'move') === null && 'state' in play(r, { op: 'move', side, move: chosen, seed, now }, structuredClone(state), players, [])
+    return fine ? chosen : any()
+  }
   const good = r.good
   if (!good || level === 'low') return any()
   const worth = (s: unknown, who: number) => {
@@ -341,12 +347,18 @@ export function hostRefusal(t: { turn: number[]; over: Result | null; in: boolea
   return null
 }
 
+/** How much longer each player's first turn is (ms). */
+export const FIRST_TURN_MS = 15_000
+/** Whether a game is still in its first turns: `steps` taken so far, the deal among them. */
+export const isEarly = (steps: number, players: number): boolean => steps <= players
+
 /**
  * Since when each side has been waited for (0: not now), after a step: a side's clock starts as its turn does, and again after a step of
- * its own. In a game where several play at once, nobody's move gives anybody else more time.
+ * its own. In a game where several play at once, nobody's move gives anybody else more time. `early`: the first turns of a game are longer,
+ * since How to play opens over a student's first game.
  */
-export const clocks = (wasTurn: number[], since: number[], turn: number[], stepped: number | null, now: number): number[] =>
-  since.map((at, side) => (!turn.includes(side) ? 0 : wasTurn.includes(side) && side !== stepped && at ? at : now))
+export const clocks = (wasTurn: number[], since: number[], turn: number[], stepped: number | null, now: number, early = false): number[] =>
+  since.map((at, side) => (!turn.includes(side) ? 0 : wasTurn.includes(side) && side !== stepped && at ? at : early ? now + FIRST_TURN_MS : now))
 
 /** The end of a game whose rules have no leave(): everyone still in wins. */
 export const endWithoutLeave = (seatsIn: boolean[]): Result => ({ winners: seatsIn.flatMap((on, side) => (on ? [side] : [])) })

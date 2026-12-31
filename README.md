@@ -14,6 +14,7 @@ written.
 | `screen.ts` | the board, as one player sees it |
 | `rules.ts` | what the game allows (games at a table) |
 | `tr.json` | the Turkish for every text |
+| `guide.ts` | "How to play", played on your own board (about ten lines) |
 | `style.css`, pictures, sounds | if you need them: import them from `screen.ts` |
 | `rules.test.ts` | your tests, if you like |
 
@@ -38,7 +39,8 @@ written.
 ```
 
 `id` is the folder's name and never changes. `kind` is `table`, or `solo` for a game played alone for a score. `how` is one to six short
-steps. `table` is the colour behind the board: navy, green, plum, teal, brick or paper.
+steps. `table` is the colour behind the board: navy, green, plum, teal, brick or paper. If your pieces are in the players' colours, add
+`"colors": true` and Kampüse shows each player's colour by their name.
 
 ## The screen
 
@@ -73,6 +75,7 @@ The theme is in every page already, and follows the time of day. Use it, and the
 | `.k-cell`, with `.can` `.last` `.won` | its squares: playable, last played, winning |
 | `.k-disc`, `.k-tile` (`.picked`, `.back`) | pieces, tiles and cards |
 | `data-side="0"` to `"3"` | a player's colour |
+| `.k-mark` | a player's mark, for eyes that cannot tell the colours apart |
 | `.k-btn` (`-honey`, `-small`), `.k-chip`, `.k-card`, `.k-title`, `.k-num` | buttons, labels, panels, words, numbers |
 | `.k-drop` `.k-pop` `.k-shake` `.k-glow` | motion |
 | `--text` `--ink` `--card` `--surface` `--honey` `--mint` `--alert` … | the colours: [theme/colors.css](theme/colors.css) |
@@ -98,12 +101,13 @@ export default defineRules<State, Move, View>({
   scores: (state) => […],             // a number for each side, shown by their names
   say: (state, side) => …,            // a line under the board, when there is something to say
   good: (state, side) => …,           // how good it looks for them: with it, robots play well
+  bot: (state, side, level, ctx) => …, // or what a robot plays, where something is hidden and it must not peek
   timeout: (state, side, ctx) => …,   // the clock ran out; without it, a move is made for them
   leave: (state, side, ctx) => …,     // someone left; without it, the game ends for everyone
 })
 ```
 
-The last five are yours to leave out.
+The last six are yours to leave out.
 
 - The state is plain JSON, and all there is: the rules are set up anew for every move, so nothing kept outside it is there for the next.
 - Chance is `ctx.random()` and time is `ctx.now`, so that a game can be played again the same.
@@ -111,6 +115,26 @@ The last five are yours to leave out.
 - Show nobody what they may not see. Anything in a view can be read by the one it is sent to.
 - Level at the top? List everyone who is: they share the win. An empty list is a draw.
 - `{p0}` to `{p3}` in a text become the players' names.
+
+## How to play
+
+Kampüse shows the steps in `how`. With a `guide.ts` it shows them on your own board: a finger presses your screen, your rules judge it, and
+your screen draws it, in a loop.
+
+```ts
+import { defineGuide } from '@kampuse/games-kit/guide'
+import rules from './rules'
+
+export default defineGuide(rules, [          // one for each line of "how"
+  {
+    state: { cells: […], next: 0 },          // the game as this step begins; you are side 0
+    play: [
+      { tap: '[data-cell="4"]' },            // the finger: anything on your screen
+      { side: 1, move: { cell: 0 } },        // somebody else's move
+    ],
+  },
+])
+```
 
 ## Trying it
 

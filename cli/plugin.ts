@@ -15,6 +15,12 @@ export function kampuseGames(o: { games: string; examples: boolean; commit: stri
   const nameOf = (dir: string) => dir.split(sep).pop()!
   const isExample = (dir: string) => dir.startsWith(join(KIT, 'examples') + sep)
   let building = false
+  /** The list of games made anew, and the simulator loaded again with it. */
+  const relist = (server: ViteDevServer) => {
+    const mod = server.moduleGraph.getModuleById(`\0${ID}`)
+    if (mod) server.moduleGraph.invalidateModule(mod)
+    server.ws.send({ type: 'full-reload' })
+  }
 
   const list = async () => {
     const games = await Promise.all(
@@ -41,6 +47,11 @@ export function kampuseGames(o: { games: string; examples: boolean; commit: stri
 
     configureServer(server: ViteDevServer) {
       for (const dir of new Set([o.games, join(KIT, 'examples')])) if (existsSync(dir)) server.watcher.add(dir)
+      // A game made or taken away, or given a guide, while the simulator is open.
+      for (const event of ['add', 'unlink'] as const)
+        server.watcher.on(event, (file) => {
+          if (/[\\/](?:game\.json|guide\.ts)$/.test(file) && [o.games, join(KIT, 'examples')].some((dir) => resolve(file).startsWith(dir + sep))) relist(server)
+        })
       server.middlewares.use((req, res, next) => {
         const asked = /^\/g\/([a-z0-9-]+)\/(screen\.html|rules\.js)(?:\?|$)/.exec(req.url ?? '')
         if (!asked) return next()
@@ -76,11 +87,8 @@ export function kampuseGames(o: { games: string; examples: boolean; commit: stri
       if (!dir) return
       const name = path.slice(dir.length + 1).split(sep).join('/')
       if (name.endsWith('.test.ts') || name.endsWith('.md')) return []
-      if (name === 'game.json' || name === 'tr.json') {
-        const mod = server.moduleGraph.getModuleById(`\0${ID}`)
-        if (mod) server.moduleGraph.invalidateModule(mod)
-        server.ws.send({ type: 'full-reload' })
-      } else server.ws.send({ type: 'custom', event: /(^|\/)screen\.|\.(css|html|svg|png|jpe?g|webp|gif|mp3|ogg|wav|m4a|woff2)$/.test(name) ? 'kit:screen' : 'kit:rules', data: { id: nameOf(dir) } })
+      if (name === 'game.json' || name === 'tr.json') relist(server)
+      else server.ws.send({ type: 'custom', event: /(^|\/)(?:screen|guide)\.|\.(css|html|svg|png|jpe?g|webp|gif|mp3|ogg|wav|m4a|woff2)$/.test(name) ? 'kit:screen' : 'kit:rules', data: { id: nameOf(dir) } })
       return []
     },
 

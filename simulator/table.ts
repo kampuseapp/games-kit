@@ -3,7 +3,7 @@
 // can be played by bots, which pick at random from the rules' moves().
 
 import type { Answer } from '../host/verify'
-import { clocks, endWithoutLeave, hostRefusal, stepSeed, type BotLevel, type Said, type Shown, type Step } from '../src/judge'
+import { clocks, isEarly, endWithoutLeave, hostRefusal, stepSeed, type BotLevel, type Said, type Shown, type Step } from '../src/judge'
 import { LIMITS, fill, jsonBytes, type HostMsg, type Player, type Result } from '../src/protocol'
 import type { GameMeta } from './games'
 import { RulesRunner } from './rules-client'
@@ -229,7 +229,7 @@ export class Table {
     this.shown = res.shown
     this.steps.push(step)
     this.seq++
-    this.since = clocks(this.turn, this.since, this.shown.turn, step.op === 'start' ? null : step.side, Date.now())
+    this.since = clocks(this.turn, this.since, this.shown.turn, step.op === 'start' ? null : step.side, Date.now(), isEarly(this.steps.length, this.seats.length))
     this.turn = this.shown.turn
     this.over = this.shown.over
     for (const side of this.turn)

@@ -40,6 +40,9 @@
   --alert-soft: #fbd5d6;
   --mint-text: #0f6b3f;
   --alert-text: #a1262a;
+  /* A board's face and the hollows in it: every player's colour shows on them, at night too (when --card is blue). */
+  --face: var(--card);
+  --well: var(--press);
 }
 :root[data-time='dawn'] {
   --sky: #f4cdbf;
@@ -95,6 +98,8 @@
   --honey-soft: #5b4a1c;
   --mint-soft: #1c5140;
   --alert-soft: #612b3a;
+  --face: #131f47;
+  --well: #2a3b74;
   --mint-text: #8be8b9;
   --alert-text: #ffb3b6;
 }

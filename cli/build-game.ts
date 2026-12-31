@@ -56,6 +56,7 @@ function inside(gameDir: string, tr: Record<string, string>, kit: 1 | 2, css: st
   const kitModule: Record<string, string> = {
     '@kampuse/games-kit': join(KIT, 'src/index.ts'),
     '@kampuse/games-kit/rules': join(KIT, 'src/rules.ts'),
+    '@kampuse/games-kit/guide': join(KIT, 'src/guide.ts'),
   }
   const dataUrl = (file: string) => `data:${MIME[extname(file).toLowerCase()]};base64,${readFileSync(file).toString('base64')}`
   /** A file named from another, if it is the game's own (or the kit's, from the kit). */
@@ -188,7 +189,7 @@ export function readGame(dir: string): { manifest: Manifest; problems: string[];
     } catch (e) {
       problems.push(`tr.json: ${e instanceof Error ? e.message : String(e)}`)
     }
-  return { manifest: checked.manifest, problems, tr }
+  return { manifest: { ...checked.manifest, guide: checked.manifest.kind === 'table' && isFile(join(dir, 'guide.ts')) }, problems, tr }
 }
 
 export async function buildGame(dir: string): Promise<Built> {
@@ -208,7 +209,7 @@ export async function buildGame(dir: string): Promise<Built> {
     },
     load(id) {
       if (id !== entry) return (files.load as (id: string) => { code: string }).call(this, id)
-      const order = [join(KIT, 'src/seal.ts'), ...(manifest.kit === 2 ? [join(KIT, 'theme/colors.css'), join(KIT, 'theme/kampuse.css')] : []), ...page.css, ...page.scripts]
+      const order = [join(KIT, 'src/seal.ts'), ...(manifest.kit === 2 ? [join(KIT, 'theme/colors.css'), join(KIT, 'theme/kampuse.css')] : []), ...page.css, ...(manifest.guide ? ['./guide.ts'] : []), ...page.scripts]
       return { code: order.map((f) => `import ${JSON.stringify(f)}`).join('\n'), moduleType: 'js' }
     },
   } as Plugin)
@@ -239,6 +240,9 @@ ${page.body}
 
 /** A game's test file as one module, to be run in a sealed process (cli/check.ts). Building it runs nothing of it. */
 export const buildTest = (gameDir: string, file: string) => bundle(file, inside(realpathSync(gameDir), {}, 2, [], true, true))
+
+/** A game's guide.ts as one module, to be looked through in a sealed process (cli/check.ts). */
+export const buildGuide = (gameDir: string) => bundle(join(realpathSync(gameDir), 'guide.ts'), inside(realpathSync(gameDir), {}, 2, [], true))
 
 /** The runner that sits beside the rules on Kampüse's side (host/runner.ts), as one module that imports './rules.js'. */
 export async function buildRunner(): Promise<string> {

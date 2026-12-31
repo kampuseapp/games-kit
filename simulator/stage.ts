@@ -2,6 +2,7 @@
 // who won, the way out, and who made it. In Kampüse it is Kampüse's own; this one looks and behaves like it, so a game is made and
 // looked at as students will see it. The board in the middle is the game's sealed page (host/frame.ts).
 import { openFrame, type GameFrame } from '../host/frame'
+import { openGuide } from '../host/guide'
 import type { Said } from '../src/judge'
 import { fill, type HostMsg, type Player, type Result, type ScreenMsg, type Sound, type TimeOfDay } from '../src/protocol'
 import { h } from './dom'
@@ -51,6 +52,7 @@ export class Stage {
   private nope: { text: string; until: number } | null = null
   private best: number | null = null
   private closed = false
+  private demo: GameFrame | null = null
 
   constructor(private o: StageOptions) {
     const { game } = o
@@ -148,7 +150,7 @@ export class Stage {
         return h(
           'div',
           { class: `seat${n && !n.over && n.turn.includes(p.side) ? ' on' : ''}${won ? ' won' : ''}${p.in ? '' : ' gone'}`, 'data-side': p.side, title: p.in ? p.name : `${p.name}: ${this.t('left the table')}` },
-          h('span', { class: 'face', style: `--c:${COLORS[p.side]}` }, n?.bots.has(p.side) ? '🤖' : [...p.name][0]),
+          h('span', { class: 'head' }, h('span', { class: 'face', style: `--c:${COLORS[p.side]}` }, n?.bots.has(p.side) ? '🤖' : [...p.name][0]), game.colors ? h('span', { class: 'colour', 'data-side': p.side }, h('i', { class: 'k-mark', 'data-side': p.side })) : null),
           h('span', { class: 'who' }, h('b', {}, p.side === me.side ? this.t('You') : p.name), score === null || score === undefined ? null : h('small', {}, String(score))),
         )
       }),
@@ -195,9 +197,34 @@ export class Stage {
     const { game, lang } = this.o
     const shade = this.card(
       h('div', { class: 'card-title' }, `${game.emoji} ${game.name[lang]}`),
-      h('ol', { class: 'steps' }, ...game.how.map((s) => h('li', {}, s[lang]))),
+      ...(game.guide ? this.playing() : [h('ol', { class: 'steps' }, ...game.how.map((s) => h('li', {}, s[lang])))]),
       h('button', { class: 'btn btn-honey', onclick: () => shade.remove() }, this.t('Got it')),
     )
+    // The card gone (however it went), its board goes too.
+    const gone = new MutationObserver(() => {
+      if (shade.isConnected) return
+      gone.disconnect()
+      this.demo?.close()
+      this.demo = null
+    })
+    gone.observe(this.el, { childList: true })
+  }
+
+  /** The game's own board, playing guide.ts, with the words of each step under it. */
+  private playing(): HTMLElement[] {
+    const { game, lang, time } = this.o
+    const words = h('p', { class: 'guide-say' }, game.how[0][lang])
+    const dots = game.how.map((_, i) => h('i', { class: i ? '' : 'on' }))
+    this.demo?.close()
+    this.demo = openGuide({
+      src: screenUrl(game), title: this.t('How to play'), game, lang, time,
+      at: (n) => {
+        words.textContent = game.how[n][lang]
+        dots.forEach((d, i) => (d.className = i === n ? 'on' : ''))
+      },
+      problem: (t, d) => this.o.problem(t, d),
+    })
+    return [h('div', { class: `guide felt felt-${game.table}` }, this.demo.el), words, h('div', { class: 'guide-dots', 'aria-hidden': 'true' }, ...dots)]
   }
 
   /** The way out: asked first while a game is going on. */
@@ -212,6 +239,7 @@ export class Stage {
 
   close() {
     this.closed = true
+    this.demo?.close()
     this.frame.close()
     this.el.remove()
   }
