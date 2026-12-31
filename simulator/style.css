@@ -61,7 +61,8 @@ main { display: flex; flex: 1; min-height: 0; }
 .colour[data-side='3'] { --piece: var(--p3); }
 .colour .k-mark { display: block; width: 1em; height: 1em; color: #fff; }
 .k-mark[data-side='0'] { border-radius: 50%; background: var(--ink-fixed); transform: scale(0.72); }
-.k-mark[data-side='1'] { border: 0.24em solid; border-radius: 50%; }
+.k-mark:is([data-side='1'], [data-side='o']) { border: 0.24em solid; border-radius: 50%; }
+.k-mark[data-side='x'] { background: var(--ink-fixed); clip-path: polygon(0 18%, 18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%); }
 .k-mark[data-side='2'] { background: currentColor; transform: rotate(45deg) scale(0.72); }
 .k-mark[data-side='3'] { background: currentColor; clip-path: polygon(50% 6%, 100% 94%, 0 94%); }
 .who { display: grid; min-width: 0; line-height: 1.15; }

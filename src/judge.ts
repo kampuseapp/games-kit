@@ -168,7 +168,8 @@ export function show(r: AnyRules, state: unknown, players: number, notes: Note[]
     views: sides.map((side) => viewOf(r, state, side, notes)),
     watcher: viewOf(r, state, null, notes),
     scores: scoresOf(r, state, players, notes),
-    says: [...sides, null].map((side) => sayOf(r, state, side, notes)),
+    // Once it is over there is only who won: "play again" or "your turn is short" would stand beside it.
+    says: [...sides, null].map((side) => (over ? null : sayOf(r, state, side, notes))),
   }
 }
 

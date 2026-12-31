@@ -3,9 +3,27 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import xox from '../examples/xox/rules'
 import { readAnswer } from '../host/verify'
-import { FIRST_TURN_MS, clocks, fuzz as judged, rulesOf } from '../src/judge'
+import { FIRST_TURN_MS, clocks, fuzz as judged, rulesOf, show } from '../src/judge'
+import { checkManifest } from '../src/manifest'
 import { LIMITS } from '../src/protocol'
 import { fuzz } from '../src/testing'
+
+test('a game has its line under the board while it is played, and none once it is over', () => {
+  const { rules } = rulesOf({ ...xox, say: () => 'Play again.' }, [])
+  const open = { ...xox.setup({ players: 2, random: () => 0, now: 0 } as Parameters<typeof xox.setup>[0]), late: null }
+  assert.deepEqual(show(rules, open, 2, []).says.map((s) => s?.text), ['Play again.', 'Play again.', 'Play again.'])
+  assert.deepEqual(show({ ...rules, result: () => ({ winners: [0] }), turn: () => [] }, open, 2, []).says, [null, null, null])
+})
+test('the marks by the names are the kit\'s, or X and O for two', () => {
+  const of = (colors: unknown, max = 2) => checkManifest({ id: 'a-b', kit: 2, name: { tr: 'A', en: 'A' }, emoji: '❌', kind: 'table', players: { min: 2, max }, turnSeconds: 30, about: { tr: 'a', en: 'a' }, how: [{ tr: 'a', en: 'a' }], colors }, 'a-b')
+  const told = (x: ReturnType<typeof of>) => x.problems.filter((p) => p.includes('colors'))
+  assert.deepEqual([of(undefined), of(true), of('xo')].map((x) => [x.manifest.colors, told(x).length]), [[false, 0], [true, 0], ['xo', 0]])
+  assert.equal(told(of('ox')).length, 1)
+  assert.equal(told(of('xo', 4)).length, 1)
+})
+test('a maker\'s name is kept as Kampüse keeps it', () => {
+  assert.equal(checkManifest({ by: '@Ayse.Kara' }, 'a-b').manifest.by, 'ayse.kara')
+})
 
 test('a turn starts its own clock, and the one before it stops', () => {
   assert.deepEqual(clocks([0], [100, 0], [1], 0, 500), [0, 500])
